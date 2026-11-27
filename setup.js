@@ -33,6 +33,15 @@
     var out = el('button', 'link', edit ? 'إلغاء' : 'خروج'); out.type = 'button';
     out.addEventListener('click', function () { if (edit) { R.startApp(); location.hash = '#/clinic'; } else R.logout(); });
     top.appendChild(out);
+    if (!edit && !st.clinic) {
+      var jb = el('button', 'link', 'عندي كود دعوة لعيادة'); jb.type = 'button'; jb.style.margin = '8px 0';
+      jb.addEventListener('click', async function () {
+        var code = prompt('اكتب كود الدعوة اللي صاحب العيادة بعته لك:'); if (!code) return;
+        var r = await R.sb.rpc('join_clinic', { p_code: code.trim() });
+        if (r.error) { R.toast('الكود مش صحيح أو منتهي.'); return; }
+        R.toast('اتضفت للعيادة.'); R.afterLogin();
+      }); wiz.appendChild(jb);
+    }
     var steps = el('ol', 'steps'); wiz.appendChild(steps);
     var body = el('div'); wiz.appendChild(body);
 
@@ -119,6 +128,26 @@
       }
       paint();
       var add = el('button', 'btn ghost', '+ إضافة خدمة'); add.type = 'button'; add.addEventListener('click', function () { d.services.push({ name: '', price: '', dur: d.slot }); paint(); }); f.appendChild(add);
+      var imp = el('button', 'btn ghost', 'استيراد من Excel / CSV'); imp.type = 'button'; imp.style.marginInlineStart = '8px';
+      var fi = el('input'); fi.type = 'file'; fi.accept = '.csv,.tsv,.txt,text/csv'; fi.hidden = true; f.appendChild(fi);
+      imp.addEventListener('click', function () { fi.click(); });
+      fi.addEventListener('change', function () {
+        var file = fi.files && fi.files[0]; if (!file) return; var rd = new FileReader();
+        rd.onload = function () {
+          var lines = String(rd.result).replace(/^\uFEFF/, '').split(/\r?\n/).filter(function (l) { return l.trim(); }), rows = [];
+          lines.forEach(function (l, i) {
+            var sep = l.indexOf('\t') >= 0 ? '\t' : l.indexOf(';') >= 0 ? ';' : ',';
+            var p = l.split(sep).map(function (x) { return x.replace(/^"|"$/g, '').trim(); }); if (!p[0]) return;
+            var pr = (p[1] || '').replace(/[٠-٩]/g, function (d2) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d2); }).replace(/[^\d.]/g, ''), du = (p[2] || '').replace(/[٠-٩]/g, function (d2) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d2); }).replace(/[^\d]/g, '');
+            if (i === 0 && p.length > 1 && pr === '' && /[a-zA-Z\u0600-\u06FF]/.test(p[1])) return; // header row
+            rows.push({ name: p[0].slice(0, 80), price: pr, dur: du ? +du : d.slot });
+          });
+          if (!rows.length) { R.toast('الملف فاضي أو شكله مش مظبوط.'); return; }
+          d.services = d.services.filter(function (x) { return x.name.trim(); }).concat(rows.slice(0, 100)); paint(); R.toast('اتضاف ' + rows.length + ' خدمة. راجعهم.');
+        };
+        rd.readAsText(file); fi.value = '';
+      });
+      f.appendChild(imp); f.appendChild(el('p', 'hint', 'الملف: عمود الاسم، وبعده السعر، وبعده المدة بالدقايق. من Excel اختار حفظ باسم ← CSV.'));
       var ex = el('textarea'); ex.rows = 3; ex.maxLength = 800; ex.value = d.extra; ex.placeholder = 'مثلاً: بنقبل فيزا، في جراج قدام العيادة…'; ex.style.marginTop = '18px';
       f.appendChild(F('معلومات تانية يعرفها البوت (اختياري)', ex));
       var msg = el('p', 'msg'); f.appendChild(msg); nav(f, true);

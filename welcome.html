@@ -161,14 +161,13 @@ footer{padding:22px 0 calc(28px + env(safe-area-inset-bottom));font-size:14px;co
 
 <section id="pricing"><div class="wrap">
   <h2>الأسعار</h2>
-  <div class="seg" role="group" aria-label="مدة الاشتراك"><button type="button" data-m="1" aria-pressed="true">شهري</button><button type="button" data-m="3" aria-pressed="false">3 شهور</button><button type="button" data-m="12" aria-pressed="false">سنة</button></div>
-  <p class="save" id="save">&nbsp;</p>
+  <p class="save">اشتراك واحد فيه كل المميزات. اختار المدة بس.</p>
   <div class="plans" id="plans">
-    <div class="plan"><h3>الأساسية</h3><div class="p"><span data-base="600">600</span> <small>جنيه / <span class="per">شهر</span></small></div><p>للعيادة الصغيرة. لحد 300 مريض في الشهر ودكتورين.</p></div>
-    <div class="plan best"><span class="tag">الأكتر اختياراً</span><h3>المتقدمة</h3><div class="p"><span data-base="900">900</span> <small>جنيه / <span class="per">شهر</span></small></div><p>للعيادة اللي فيها أكتر من دكتور. لحد 1000 مريض في الشهر و5 دكاترة.</p></div>
-    <div class="plan"><h3>الشاملة</h3><div class="p"><span data-base="1500">1500</span> <small>جنيه / <span class="per">شهر</span></small></div><p>للمراكز والعيادات الكبيرة. لحد 3000 مريض في الشهر ودكاترة بلا حد.</p></div>
+    <div class="plan"><h3>شهري</h3><div class="p">900 <small>جنيه / شهر</small></div><p>من غير التزام. تلغي وقت ما تحب.</p></div>
+    <div class="plan"><h3>3 شهور</h3><div class="p">2,430 <small>جنيه / 3 شهور</small></div><p>خصم 10%. يعني 810 جنيه في الشهر.</p></div>
+    <div class="plan best"><span class="tag">الأكتر توفيراً</span><h3>سنة</h3><div class="p">9,000 <small>جنيه / سنة</small></div><p>شهرين مجانًا. يعني 750 جنيه في الشهر.</p></div>
   </div>
-  <p class="incl">كل الباقات فيها: الرد والحجز على واتساب، التذكيرات، ولوحة التحكم. أول 14 يوم مجاناً من غير كارت.</p>
+  <p class="incl">فيه: الرد والحجز على واتساب، التذكيرات، ولوحة التحكم. أول 14 يوم مجاناً من غير كارت.</p>
 </div></section>
 
 <section><div class="wrap">
@@ -188,19 +187,7 @@ footer{padding:22px 0 calc(28px + env(safe-area-inset-bottom));font-size:14px;co
 </main>
 <footer><div class="wrap">رَدّ، من Beyond AI.</div></footer>
 
-<script>
-(function(){
-  var seg=document.querySelectorAll('.seg button'),els=document.querySelectorAll('[data-base]'),per=document.querySelectorAll('.per'),sv=document.getElementById('save');
-  function price(b,m){return m===3?Math.round(b*3*.9):m===12?b*10:b}
-  function set(m){
-    seg.forEach(function(x){x.setAttribute('aria-pressed',String(+x.dataset.m===m))});
-    els.forEach(function(e){e.textContent=price(+e.dataset.base,m).toLocaleString('en-US')});
-    per.forEach(function(e){e.textContent=m===1?'شهر':m===3?'3 شهور':'سنة'});
-    sv.textContent=m===3?'خصم 10% على الدفع كل 3 شهور.':m===12?'شهرين مجانًا لما تدفع سنة.':'\u00a0';
-  }
-  seg.forEach(function(x){x.addEventListener('click',function(){set(+x.dataset.m)})});
-})();
-</script>
+
 <script>
 (function(){
   var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;

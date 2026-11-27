@@ -3,7 +3,7 @@
   var R = window.R, el = R.el, sb = R.sb;
   var D = { ov: null, st: null }, cur = { name: 'overview', param: null };
   var STAT = { trial: ['تجربة', 'brand'], active: ['شغالة', 'ok'], past_due: ['منتهية', 'bad'], paused: ['موقوفة', 'warn'] };
-  var PN = { trial: 'تجربة', starter: 'الأساسية', pro: 'المتقدمة', plus: 'الشاملة' };
+  var PN = { trial: 'تجربة', pro: 'اشتراك رَدّ' };
   var WS = { requested: ['جديد', 'warn'], linking: ['بنربط', 'brand'], connected: ['اتربط', 'ok'], failed: ['فشل', 'bad'] };
   var PS = { pending: ['بانتظار التأكيد', 'warn'], confirmed: ['اتأكد', 'ok'], rejected: ['مرفوض', 'bad'] };
 
@@ -162,10 +162,9 @@
       var cols = el('div', 'cols'); holder.appendChild(cols); var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
       var ap = panel('إجراءات'); L.appendChild(ap); var ab = el('div', 'panel-b stack'); ap.appendChild(ab);
       function row(label, nodes) { var r = el('div', 'field'); r.appendChild(el('label', null, label)); var w = el('div'); w.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center'; nodes.forEach(function (n) { w.appendChild(n); }); r.appendChild(w); ab.appendChild(r); }
-      var plans = ['starter', 'pro', 'plus'], sel = el('select'); sel.style.width = 'auto'; plans.forEach(function (p) { var o = el('option', null, PN[p]); o.value = p; if (p === c.plan) o.selected = true; sel.appendChild(o); });
+      var sel = el('select'); sel.style.display = 'none'; var po = el('option', null, PN.pro); po.value = 'pro'; sel.appendChild(po);
       var mo = el('select'); mo.style.width = 'auto'; [[1, 'شهر'], [3, '3 شهور'], [12, 'سنة']].forEach(function (m) { var o = el('option', null, m[1]); o.value = m[0]; mo.appendChild(o); });
-      row('تفعيل اشتراك (دفع يدوي)', [sel, mo, btn('فعّل', function () { return rpc('admin_activate', { p_clinic: id, p_plan: sel.value, p_months: +mo.value }); }, 'btn', 'اتفعّل الاشتراك.')]);
-      row('تغيير الباقة بدون دفع', [btn('غيّر للباقة المختارة', function () { return rpc('admin_set_plan', { p_clinic: id, p_plan: sel.value }); })]);
+      row('تفعيل اشتراك (دفع يدوي)', [mo, btn('فعّل', function () { return rpc('admin_activate', { p_clinic: id, p_plan: sel.value, p_months: +mo.value }); }, 'btn', 'اتفعّل الاشتراك.')]);
       row('مد التجربة', [7, 14].map(function (n) { return btn('+' + n + ' يوم', function () { return rpc('admin_extend_trial', { p_clinic: id, p_days: n }); }); }));
       row('حالة العيادة', [c.status === 'paused' ? btn('شغّل تاني', function () { return rpc('admin_set_clinic_status', { p_clinic: id, p_status: c.paid_until && new Date(c.paid_until) > new Date() ? 'active' : 'trial' }); }) : btn('وقّف', function () { if (!confirm('توقف ' + c.name + '؟')) throw new Error('cancel'); return rpc('admin_set_clinic_status', { p_clinic: id, p_status: 'paused' }); }, 'danger')]);
       var pid = el('input'); pid.dir = 'ltr'; pid.placeholder = 'Phone number ID'; pid.value = c.wa_phone_id || ''; pid.style.maxWidth = '240px';

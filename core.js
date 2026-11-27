@@ -83,10 +83,10 @@
   // ---------- data ----------
   R.loadClinic = async function () {
     var st = R.state;
-    var m = await sb.from('clinic_members').select('clinic_id').limit(1);
+    var m = await sb.from('clinic_members').select('clinic_id,role').limit(1);
     if (m.error) throw m.error;
     if (!m.data.length) return false;
-    var id = m.data[0].clinic_id; st.clinicId = id;
+    var id = m.data[0].clinic_id; st.clinicId = id; st.role = m.data[0].role;
     var res = await Promise.all([
       sb.from('clinics').select('*').eq('id', id).single(),
       sb.from('doctors').select('*').eq('clinic_id', id).order('id'),
@@ -124,6 +124,7 @@
   R.attnCount = function () { return R.state.convs.filter(function (c) { return c.needs_attention; }).length; };
 
   // ---------- shell + router ----------
+  function navOk(n) { return !(R.state.role === 'staff' && (n[0] === 'billing' || n[0] === 'clinic')); }
   var NAV_SIDE_EXTRA = [['stats', 'التقارير', 'chart']];
   var NAV = [['today', 'اليوم', 'home'], ['chats', 'المحادثات', 'chat'], ['appts', 'الحجوزات', 'cal'], ['clinic', 'العيادة', 'clinic'], ['billing', 'الاشتراك', 'card']];
   R.buildShell = function () {
@@ -133,7 +134,7 @@
     var side = R.el('aside', 'side'); shell.appendChild(side);
     side.appendChild(R.el('div', 'logo', 'رَدّ'));
     var nav = R.el('nav'); nav.setAttribute('aria-label', 'القائمة الرئيسية'); side.appendChild(nav);
-    NAV.concat(NAV_SIDE_EXTRA).forEach(function (n) {
+    NAV.concat(NAV_SIDE_EXTRA).filter(navOk).forEach(function (n) {
       var a = R.el('a'); a.href = '#/' + n[0]; a.dataset.r = n[0];
       a.appendChild(R.icon(n[2])); a.appendChild(R.el('span', null, n[1]));
       if (n[0] === 'chats') { var p = R.el('span', 'pip'); p.hidden = true; p.dataset.pip = '1'; a.appendChild(p); }
@@ -147,10 +148,11 @@
     top.appendChild(R.el('span', 'logo', 'رَدّ'));
     var tt = R.el('span', 'title'); tt.id = 'top-title'; top.appendChild(tt);
     top.appendChild(R.acctButton('acct-top'));
+    var sb2 = R.el('div', 'subbar'); sb2.id = 'subbar'; sb2.hidden = true; col.appendChild(sb2);
     var main = R.el('main', 'main'); main.id = 'view'; col.appendChild(main);
 
     var tab = R.el('nav', 'tabbar'); tab.setAttribute('aria-label', 'التنقل'); shell.appendChild(tab);
-    NAV.forEach(function (n) {
+    NAV.filter(navOk).forEach(function (n) {
       var a = R.el('a'); a.href = '#/' + n[0]; a.dataset.r = n[0];
       a.appendChild(R.icon(n[2])); a.appendChild(R.el('span', null, n[1]));
       if (n[0] === 'chats') { var p = R.el('span', 'pip'); p.hidden = true; p.dataset.pip = '1'; a.appendChild(p); }
@@ -168,7 +170,15 @@
   };
   R.updateStatus = function () {
     document.querySelectorAll('[data-status]').forEach(function (s) { s.textContent = R.statusText(); });
+    var bar = R.$('subbar'), c = R.state.clinic; if (!bar || !c) return;
+    var end = c.status === 'trial' ? c.trial_ends_at : c.paid_until, d = end ? Math.ceil((new Date(end) - Date.now()) / 864e5) : null, msg = null;
+    if (c.status === 'past_due') msg = 'اشتراكك منتهي والبوت متوقف. جدد عشان يرجع يرد.';
+    else if (d !== null && c.status === 'active' && d <= 7) msg = 'اشتراكك بينتهي ' + (d <= 0 ? 'النهاردة' : d === 1 ? 'بكرة' : 'بعد ' + d + ' أيام') + '.';
+    else if (d !== null && c.status === 'trial' && d <= 3) msg = 'التجربة المجانية بتخلص ' + (d <= 0 ? 'النهاردة' : d === 1 ? 'بكرة' : 'بعد ' + d + ' أيام') + '.';
+    R.clear(bar); bar.hidden = !msg || location.hash.indexOf('#/billing') === 0; if (!msg) return;
+    bar.appendChild(R.el('span', null, msg)); var a = R.el('a', 'btn sm', 'جدد الاشتراك'); a.href = '#/billing'; bar.appendChild(a);
   };
+  window.addEventListener('hashchange', function () { if (R.state.clinic) R.updateStatus(); });
   var openMenu = null;
   R.closeMenu = function () { if (openMenu) { openMenu.btn.setAttribute('aria-expanded', 'false'); openMenu.el.remove(); openMenu = null; } };
   R.acctButton = function (cls) {
@@ -202,6 +212,7 @@
     var name = R.views[h[0]] ? h[0] : 'today';
     R.cur = { name: name, param: h[1] ? decodeURIComponent(h[1]) : null };
     document.querySelectorAll('[data-r]').forEach(function (a) { if (a.dataset.r === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    if (R.state.role === 'staff' && (name === 'billing' || name === 'clinic')) { location.hash = '#/today'; return; }
     var v = R.views[name];
     R.$('top-title').textContent = v.title;
     document.title = R.tr(v.title + ' — رَدّ');

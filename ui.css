@@ -271,3 +271,7 @@ svg.ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;str
 .menu .ic{width:20px;height:20px;color:var(--muted)}
 .menu .danger,.menu .danger .ic{color:var(--danger,#b42318)}
 .acct,.acct *{text-decoration:none!important}.side .foot .acct b{color:#fff}
+
+.subbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 16px;background:var(--amber-bg,#fff4d6);color:var(--amber-ink,#6b4a00);border-bottom:1px solid var(--line);font-size:14px}
+.subbar[hidden]{display:none}
+.subbar .btn{min-height:36px}
