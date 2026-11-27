@@ -378,7 +378,7 @@
       var loadT = function () {
         R.sb.rpc('list_team', { p_clinic: st.clinicId }).then(function (r) {
           R.clear(tl); (r.data || []).forEach(function (m) {
-            var it = el('div', 'item'); it.style.cursor = 'default'; var g = el('div', 'grow'); var e = el('b', null, m.email); e.dir = 'ltr'; g.appendChild(e); g.appendChild(el('div', 't2', m.role === 'owner' ? 'صاحب العيادة' : 'موظف')); it.appendChild(g);
+            var it = el('div', 'item'); it.style.cursor = 'default'; var g = el('div', 'grow'); var e = el('b', null, m.role !== 'owner' && m.full_name ? m.full_name : m.email); if (!(m.role !== 'owner' && m.full_name)) e.dir = 'ltr'; g.appendChild(e); g.appendChild(el('div', 't2', m.role === 'owner' ? 'صاحب العيادة' : ['موظف', m.full_name, m.phone].filter(Boolean).join(' — '))); it.appendChild(g);
             if (m.role !== 'owner') { var rm = el('button', 'btn ghost sm', 'إزالة'); rm.type = 'button'; rm.addEventListener('click', async function () { if (!confirm('تشيل ' + m.email + '؟')) return; await R.sb.rpc('remove_member', { p_clinic: st.clinicId, p_user: m.user_id }); loadT(); }); it.appendChild(rm); }
             tl.appendChild(it);
           });

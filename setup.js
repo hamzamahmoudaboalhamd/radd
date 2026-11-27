@@ -33,14 +33,34 @@
     var out = el('button', 'link', edit ? 'إلغاء' : 'خروج'); out.type = 'button';
     out.addEventListener('click', function () { if (edit) { R.startApp(); location.hash = '#/clinic'; } else R.logout(); });
     top.appendChild(out);
-    if (!edit && !st.clinic) {
-      var jb = el('button', 'link', 'عندي كود دعوة لعيادة'); jb.type = 'button'; jb.style.margin = '8px 0';
-      jb.addEventListener('click', async function () {
-        var code = prompt('اكتب كود الدعوة اللي صاحب العيادة بعته لك:'); if (!code) return;
-        var r = await R.sb.rpc('join_clinic', { p_code: code.trim() });
-        if (r.error) { R.toast('الكود مش صحيح أو منتهي.'); return; }
-        R.toast('اتضفت للعيادة.'); R.afterLogin();
-      }); wiz.appendChild(jb);
+    if (!edit && !st.clinic && st.mode !== 'new') {
+      var ch = el('div'); wiz.appendChild(ch);
+      var mode = st.mode === 'join' ? 'join' : 'choose';
+      if (mode === 'choose') {
+        ch.appendChild(el('h1', null, 'أهلاً بيك في رَدّ')); ch.appendChild(el('p', 'sub', 'اختار اللي ينطبق عليك:'));
+        function card(t, d, primary, fn) { var b2 = el('button', 'choice' + (primary ? ' primary' : '')); b2.type = 'button'; b2.appendChild(el('b', null, t)); b2.appendChild(el('span', null, d)); b2.addEventListener('click', fn); ch.appendChild(b2); }
+        card('سجّل عيادتك', 'بتبدأ تجربة مجانية 14 يوم وبتجهّز البوت في حوالي 5 دقايق.', true, function () { st.mode = 'new'; R.showSetup(false); });
+        card('انضم لعيادة موجودة', 'معاك كود دعوة من صاحب العيادة.', false, function () { st.mode = 'join'; R.showSetup(false); });
+        return;
+      }
+      ch.appendChild(el('h1', null, 'الانضمام لعيادة')); ch.appendChild(el('p', 'sub', 'اكتب بياناتك والكود اللي صاحب العيادة بعته لك.'));
+      var fm = el('div', 'stack'); ch.appendChild(fm);
+      function fld(l, i) { var w = el('div', 'field'); var lb = el('label', null, l); lb.htmlFor = i.id; w.appendChild(lb); w.appendChild(i); fm.appendChild(w); }
+      var jn = el('input'); jn.id = 'jn'; jn.maxLength = 80; jn.autocomplete = 'name'; fld('اسمك', jn);
+      var jp = el('input'); jp.id = 'jp'; jp.type = 'tel'; jp.dir = 'ltr'; jp.maxLength = 20; jp.autocomplete = 'tel'; jp.placeholder = '01xxxxxxxxx'; fld('رقم موبايلك (اختياري)', jp);
+      var jc = el('input'); jc.id = 'jc'; jc.dir = 'ltr'; jc.maxLength = 12; jc.autocapitalize = 'characters'; jc.placeholder = 'XXXXXXXX'; jc.style.letterSpacing = '2px'; fld('كود الدعوة', jc);
+      var jm = el('p', 'msg'); fm.appendChild(jm);
+      var go2 = el('button', 'btn block', 'انضم'); go2.type = 'button'; fm.appendChild(go2);
+      var bk = el('button', 'link', 'رجوع'); bk.type = 'button'; bk.addEventListener('click', function () { st.mode = null; R.showSetup(false); }); fm.appendChild(bk);
+      go2.addEventListener('click', async function () {
+        if (jn.value.trim().length < 2) { R.setMsg(jm, 'اكتب اسمك.', 'err'); return; }
+        if (jc.value.trim().length < 6) { R.setMsg(jm, 'اكتب كود الدعوة كامل.', 'err'); return; }
+        go2.disabled = true; R.setMsg(jm, 'ثواني…');
+        var r = await R.sb.rpc('join_clinic', { p_code: jc.value.trim(), p_name: jn.value.trim(), p_phone: jp.value.trim() || null });
+        if (r.error) { R.setMsg(jm, 'الكود مش صحيح أو منتهي أو اتستخدم قبل كده. اطلب كود جديد من صاحب العيادة.', 'err'); go2.disabled = false; return; }
+        st.mode = null; R.toast('اتضفت للعيادة.'); R.afterLogin();
+      });
+      return;
     }
     var steps = el('ol', 'steps'); wiz.appendChild(steps);
     var body = el('div'); wiz.appendChild(body);
