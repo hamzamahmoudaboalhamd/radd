@@ -251,3 +251,23 @@ svg.ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;str
 
 .bars{display:grid;gap:10px;padding:16px 20px}.bar-row{display:grid;grid-template-columns:110px 1fr 44px;gap:10px;align-items:center;font-size:14px}.bar-row i{display:block;height:10px;border-radius:99px;background:var(--brand)}.bar-row .tr{background:var(--surface-2);border-radius:99px;overflow:hidden}.bar-row b{text-align:end}
 .set-row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 20px;border-top:1px solid var(--line);flex-wrap:wrap}.set-row:first-of-type{border-top:0}
+
+/* account button + menu */
+.acct{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:var(--r-m);background:transparent;color:var(--pine-ink);cursor:pointer;text-align:start;min-height:0;margin:0;font:inherit}
+.acct:hover{background:var(--pine-2)}
+.acct .avatar{flex:none}
+.acct-t{flex:1;min-width:0;display:flex;flex-direction:column;line-height:1.35}
+.acct-t b{display:block;margin:0;color:#fff;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acct-t small{color:var(--pine-muted);font-size:13px}
+.side .foot{display:block;padding:8px}
+.side .foot .acct{margin-top:0;border:0;padding:10px}
+.acct-top{display:grid;place-items:center;padding:0;border:0;background:transparent;border-radius:50%;cursor:pointer;min-height:0;margin:0}
+.topbar .title{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.menu{position:fixed;z-index:80;min-width:230px;max-width:calc(100vw - 16px);background:var(--surface,#fff);color:var(--ink);border:1px solid var(--line);border-radius:var(--r-m);box-shadow:0 12px 32px rgba(7,31,28,.22);padding:6px;display:flex;flex-direction:column}
+.menu .hd{padding:10px 12px 12px;border-bottom:1px solid var(--line);margin-bottom:4px;display:flex;flex-direction:column;line-height:1.4}
+.menu .hd small{color:var(--muted);font-size:13px}
+.menu a,.menu button{display:flex;align-items:center;gap:12px;padding:11px 12px;border:0;border-radius:var(--r-s);background:transparent;color:var(--ink);text-decoration:none;cursor:pointer;font:inherit;text-align:start;min-height:44px;margin:0;width:100%}
+.menu a:hover,.menu button:hover,.menu a:focus-visible{background:var(--surface-2,#eef2f0)}
+.menu .ic{width:20px;height:20px;color:var(--muted)}
+.menu .danger,.menu .danger .ic{color:var(--danger,#b42318)}
+.acct,.acct *{text-decoration:none!important}.side .foot .acct b{color:#fff}

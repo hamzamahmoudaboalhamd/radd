@@ -14,7 +14,7 @@
     'لازم تأكد الإيميل الأول. شوف الرسالة اللي وصلتك.': 'Confirm your email first. Check the message we sent.', 'اختار كلمة سر مختلفة عن القديمة.': 'Choose a password different from the old one.',
     'مفيش اتصال بالإنترنت. جرب تاني.': 'No internet connection. Try again.', 'حصلت مشكلة. جرب تاني.': 'Something went wrong. Try again.',
     'النهارده': 'Today', 'بكرة': 'Tomorrow', 'دلوقتي': 'Now', 'اليوم': 'Today', 'المحادثات': 'Chats', 'الحجوزات': 'Appointments', 'العيادة': 'Clinic', 'الاشتراك': 'Subscription',
-    'التقارير': 'Reports', 'الإعدادات': 'Settings', 'القائمة الرئيسية': 'Main menu', 'خروج': 'Log out', 'التنقل': 'Navigation',
+    'التقارير': 'Reports', 'الإعدادات': 'Settings', 'القائمة الرئيسية': 'Main menu', 'القائمة': 'Menu', 'خروج': 'Log out', 'التنقل': 'Navigation',
     'تجربة مجانية': 'Free trial', 'اشتراك شغال': 'Active subscription', 'الاشتراك منتهي': 'Subscription expired', 'موقوف': 'Suspended',
     'مقدرناش نحدّث البيانات.': "Couldn't refresh the data.", 'العيادة قفلت. رَدّ لسه بيردّ.': 'The clinic is closed. Radd is still replying.',
     'موظف استقبال ذكي على واتساب عيادتك. بيرد على المرضى ويحجز المواعيد على مدار الساعة.': "A smart receptionist on your clinic's WhatsApp. It answers patients and books appointments around the clock.",

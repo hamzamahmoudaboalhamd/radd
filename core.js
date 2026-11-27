@@ -139,19 +139,14 @@
       if (n[0] === 'chats') { var p = R.el('span', 'pip'); p.hidden = true; p.dataset.pip = '1'; a.appendChild(p); }
       nav.appendChild(a);
     });
-    var foot = R.el('div', 'foot');
-    foot.appendChild(R.el('b', null, (R.state.clinic && R.state.clinic.name) || ''));
-    var st = R.el('span', null); st.id = 'side-status'; foot.appendChild(st);
-    var sg = R.el('a', null, 'الإعدادات'); sg.href = '#/settings'; sg.dataset.r = 'settings'; sg.style.cssText = 'color:var(--pine-muted);font-size:14px'; foot.appendChild(sg);
-    var lo = R.el('button', null, 'خروج'); lo.type = 'button'; lo.addEventListener('click', R.logout); foot.appendChild(lo);
-    side.appendChild(foot);
+    var foot = R.el('div', 'foot'); side.appendChild(foot);
+    foot.appendChild(R.acctButton('acct'));
 
     var col = R.el('div'); shell.appendChild(col);
     var top = R.el('header', 'topbar'); col.appendChild(top);
     top.appendChild(R.el('span', 'logo', 'رَدّ'));
     var tt = R.el('span', 'title'); tt.id = 'top-title'; top.appendChild(tt);
-    var gs = R.el('a', 'link'); gs.href = '#/settings'; gs.setAttribute('aria-label', 'الإعدادات'); gs.appendChild(R.icon('gear')); gs.style.cssText = 'display:inline-flex;align-items:center;margin-inline-end:10px'; top.appendChild(gs);
-    var lo2 = R.el('button', 'link', 'خروج'); lo2.type = 'button'; lo2.addEventListener('click', R.logout); top.appendChild(lo2);
+    top.appendChild(R.acctButton('acct-top'));
     var main = R.el('main', 'main'); main.id = 'view'; col.appendChild(main);
 
     var tab = R.el('nav', 'tabbar'); tab.setAttribute('aria-label', 'التنقل'); shell.appendChild(tab);
@@ -167,10 +162,40 @@
     var n = R.attnCount();
     document.querySelectorAll('[data-pip]').forEach(function (p) { p.textContent = n; p.hidden = !n; });
   };
-  R.updateStatus = function () {
-    var c = R.state.clinic, s = R.$('side-status'); if (!c || !s) return;
-    s.textContent = c.status === 'trial' ? 'تجربة مجانية' : c.status === 'active' ? 'اشتراك شغال' : c.status === 'past_due' ? 'الاشتراك منتهي' : 'موقوف';
+  R.statusText = function () {
+    var c = R.state.clinic || {};
+    return c.status === 'trial' ? 'تجربة مجانية' : c.status === 'active' ? 'اشتراك شغال' : c.status === 'past_due' ? 'الاشتراك منتهي' : 'موقوف';
   };
+  R.updateStatus = function () {
+    document.querySelectorAll('[data-status]').forEach(function (s) { s.textContent = R.statusText(); });
+  };
+  var openMenu = null;
+  R.closeMenu = function () { if (openMenu) { openMenu.btn.setAttribute('aria-expanded', 'false'); openMenu.el.remove(); openMenu = null; } };
+  R.acctButton = function (cls) {
+    var c = R.state.clinic || {};
+    var b = R.el('button', cls); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'القائمة');
+    b.appendChild(R.el('span', 'avatar', R.initial(c.name)));
+    if (cls === 'acct') { var t = R.el('span', 'acct-t'); t.appendChild(R.el('b', null, c.name || '')); var s = R.el('small', null, R.statusText()); s.dataset.status = '1'; t.appendChild(s); b.appendChild(t); }
+    b.addEventListener('click', function (e) {
+      e.stopPropagation(); var same = openMenu && openMenu.btn === b; R.closeMenu(); if (same) return;
+      var m = R.el('div', 'menu'); m.setAttribute('role', 'menu');
+      var hd = R.el('div', 'hd'); hd.appendChild(R.el('b', null, c.name || '')); var s2 = R.el('small', null, R.statusText()); s2.dataset.status = '1'; hd.appendChild(s2); m.appendChild(hd);
+      [['settings', 'الإعدادات', 'gear'], ['stats', 'التقارير', 'chart']].forEach(function (x) {
+        var a = R.el('a'); a.href = '#/' + x[0]; a.setAttribute('role', 'menuitem'); a.appendChild(R.icon(x[2])); a.appendChild(R.el('span', null, x[1])); a.addEventListener('click', R.closeMenu); m.appendChild(a);
+      });
+      var lo = R.el('button', 'danger'); lo.type = 'button'; lo.setAttribute('role', 'menuitem'); lo.appendChild(R.icon('out')); lo.appendChild(R.el('span', null, 'خروج')); lo.addEventListener('click', R.logout); m.appendChild(lo);
+      document.body.appendChild(m);
+      var r = b.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, vw = window.innerWidth, vh = window.innerHeight;
+      var left = cls === 'acct' ? r.left : r.right - w; left = Math.max(8, Math.min(left, vw - w - 8));
+      var top = cls === 'acct' ? r.top - h - 8 : r.bottom + 8; top = Math.max(8, Math.min(top, vh - h - 8));
+      m.style.left = left + 'px'; m.style.top = top + 'px';
+      b.setAttribute('aria-expanded', 'true'); openMenu = { el: m, btn: b }; var f = m.querySelector('a'); if (f) f.focus();
+    });
+    return b;
+  };
+  document.addEventListener('click', function (e) { if (openMenu && !openMenu.el.contains(e.target)) R.closeMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') R.closeMenu(); });
+  window.addEventListener('hashchange', function () { R.closeMenu(); });
 
   R.route = function () {
     var h = (location.hash || '#/today').replace(/^#\//, '').split('/');
