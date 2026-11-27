@@ -1,0 +1,152 @@
+(function () {
+  'use strict';
+  var R = window.R, el = R.el;
+  var DAYS = [[6, 'السبت'], [0, 'الأحد'], [1, 'الإثنين'], [2, 'الثلاثاء'], [3, 'الأربعاء'], [4, 'الخميس'], [5, 'الجمعة']];
+  var SPEC = ['أسنان', 'جلدية وتجميل', 'أطفال', 'نساء وتوليد', 'عظام', 'عيون', 'باطنة', 'أنف وأذن وحنجرة', 'مسالك بولية', 'مخ وأعصاب', 'قلب', 'علاج طبيعي'];
+  var STEPS = ['العيادة', 'المواعيد', 'الدكاترة', 'الخدمات'];
+
+  function F(label, node, hint) {
+    var f = el('div', 'field'); var l = el('label', null, label); if (!node.id) node.id = 'f' + Math.random().toString(36).slice(2, 8); l.htmlFor = node.id;
+    f.appendChild(l); f.appendChild(node); if (hint) f.appendChild(el('p', 'hint', hint)); return f;
+  }
+  function I(val, type, extra) { var i = el('input'); i.type = type || 'text'; i.value = val == null ? '' : val; if (extra) Object.keys(extra).forEach(function (k) { i[k] = extra[k]; }); return i; }
+  function chip(text, checked, onchg) {
+    var l = el('label', 'chip'); var c = el('input'); c.type = 'checkbox'; c.checked = !!checked; l.appendChild(c); l.appendChild(el('span', null, text));
+    if (onchg) c.addEventListener('change', onchg); return l;
+  }
+
+  R.showSetup = function (edit) {
+    var st = R.state, c = st.clinic || {};
+    var d = {
+      name: c.name || '', specialty: c.specialty || '', address: c.address || '', maps: c.maps_link || '', phone: c.clinic_phone || '', bot: c.bot_name || 'سلمى',
+      days: c.open_days ? String(c.open_days).split(',').map(Number) : [6, 0, 1, 2, 3, 4],
+      open: (c.open_time || '12:00').slice(0, 5), close: (c.close_time || '21:00').slice(0, 5), slot: c.slot_minutes || 30,
+      doctors: st.doctors.length ? st.doctors.map(function (x) { return { name: x.name, specialty: x.specialty || '', days: x.days ? String(x.days).split('،').map(function (s) { return s.trim(); }) : [] }; }) : [{ name: '', specialty: '', days: [] }],
+      services: st.services.length ? st.services.map(function (x) { return { name: x.name, price: x.price_egp, dur: x.duration_min }; }) : [{ name: '', price: '', dur: 30 }],
+      extra: c.extra_info || ''
+    };
+    var step = 0;
+    var root = R.clear(R.$('root'));
+    var wiz = el('div', 'wiz'); root.appendChild(wiz);
+    var top = el('div', 'wiz-top'); wiz.appendChild(top);
+    top.appendChild(el('span', 'logo', 'رَدّ'));
+    var out = el('button', 'link', edit ? 'إلغاء' : 'خروج'); out.type = 'button';
+    out.addEventListener('click', function () { if (edit) { R.startApp(); location.hash = '#/clinic'; } else R.logout(); });
+    top.appendChild(out);
+    var steps = el('ol', 'steps'); wiz.appendChild(steps);
+    var body = el('div'); wiz.appendChild(body);
+
+    function draw() {
+      R.clear(steps);
+      STEPS.forEach(function (s, i) { steps.appendChild(el('li', i < step ? 'done' : i === step ? 'on' : '', s)); });
+      R.clear(body);
+      [s1, s2, s3, s4][step]();
+      window.scrollTo(0, 0);
+    }
+    function nav(form, last) {
+      var n = el('div', 'nav');
+      if (step > 0) { var b = el('button', 'btn ghost', 'رجوع'); b.type = 'button'; b.addEventListener('click', function () { step--; draw(); }); n.appendChild(b); }
+      var nx = el('button', 'btn', last ? 'حفظ وإنهاء' : 'التالي'); nx.type = 'submit'; nx.id = 'nx'; n.appendChild(nx); form.appendChild(n);
+    }
+    function head(t, s) { body.appendChild(el('h1', null, t)); body.appendChild(el('p', 'sub', s)); }
+
+    function s1() {
+      head(edit ? 'تعديل بيانات العيادة' : 'عيادتك', 'البوت بيستخدم البيانات دي في ردوده.');
+      var f = el('form'); body.appendChild(f);
+      var n = I(d.name, 'text', { required: true, maxLength: 80 }), sp = I(d.specialty, 'text', { maxLength: 60, placeholder: 'مثلاً: أسنان، جلدية، أطفال' });
+      var dl = el('datalist'); dl.id = 'spl'; SPEC.forEach(function (s) { var o = el('option'); o.value = s; dl.appendChild(o); }); sp.setAttribute('list', 'spl');
+      var ad = I(d.address, 'text', { maxLength: 200 }), mp = I(d.maps, 'url', { placeholder: 'https://maps.google.com/…' }); mp.dir = 'ltr';
+      var ph = I(d.phone, 'tel', { placeholder: '01xxxxxxxxx' }); ph.dir = 'ltr'; ph.inputMode = 'tel';
+      var bt = I(d.bot, 'text', { maxLength: 30 });
+      f.appendChild(F('اسم العيادة', n)); f.appendChild(F('التخصص', sp)); f.appendChild(dl);
+      f.appendChild(F('العنوان', ad)); f.appendChild(F('رابط الموقع على الخريطة (اختياري)', mp)); f.appendChild(F('رقم العيادة', ph));
+      f.appendChild(F('اسم موظفة الاستقبال الذكية', bt, 'ده الاسم اللي المرضى هيشوفوه في الرد.'));
+      nav(f);
+      f.addEventListener('submit', function (e) { e.preventDefault(); d.name = n.value.trim(); d.specialty = sp.value.trim(); d.address = ad.value.trim(); d.maps = mp.value.trim(); d.phone = ph.value.trim(); d.bot = bt.value.trim() || 'سلمى'; step = 1; draw(); });
+    }
+    function s2() {
+      head('مواعيد العمل', 'البوت مش هيحجز غير جوه المواعيد دي.');
+      var f = el('form'); body.appendChild(f);
+      var fs = el('div', 'field'); fs.appendChild(el('label', null, 'أيام العمل'));
+      var cs = el('div', 'chips'); DAYS.forEach(function (x) { cs.appendChild(chip(x[1], d.days.indexOf(x[0]) > -1, function () { var i = d.days.indexOf(x[0]); if (i > -1) d.days.splice(i, 1); else d.days.push(x[0]); })); });
+      fs.appendChild(cs); f.appendChild(fs);
+      var r = el('div', 'row2'); var o = I(d.open, 'time', { required: true }), c = I(d.close, 'time', { required: true }); o.dir = c.dir = 'ltr';
+      r.appendChild(F('من', o)); r.appendChild(F('إلى', c)); f.appendChild(r);
+      var sl = el('select'); [15, 20, 30, 45, 60].forEach(function (m) { var op = el('option', null, m + ' دقيقة'); op.value = m; if (m === +d.slot) op.selected = true; sl.appendChild(op); });
+      f.appendChild(F('مدة الكشف الافتراضية', sl));
+      var msg = el('p', 'msg'); f.appendChild(msg);
+      nav(f);
+      f.addEventListener('submit', function (e) {
+        e.preventDefault(); if (!d.days.length) { R.setMsg(msg, 'اختار يوم عمل واحد على الأقل.', 'err'); return; }
+        if (o.value >= c.value) { R.setMsg(msg, 'ميعاد الإغلاق لازم يكون بعد الفتح.', 'err'); return; }
+        d.open = o.value; d.close = c.value; d.slot = +sl.value; step = 2; draw();
+      });
+    }
+    function s3() {
+      head('الدكاترة', 'اضف كل دكتور واختار أيامه.');
+      var f = el('form'); body.appendChild(f); var list = el('div'); f.appendChild(list);
+      function paint() {
+        R.clear(list);
+        d.doctors.forEach(function (x, i) {
+          var card = el('div', 'card-i'); list.appendChild(card);
+          var n = I(x.name, 'text', { maxLength: 80 }); n.addEventListener('input', function () { x.name = n.value; });
+          var s = I(x.specialty, 'text', { maxLength: 60 }); s.addEventListener('input', function () { x.specialty = s.value; });
+          card.appendChild(F('اسم الدكتور', n)); card.appendChild(F('التخصص (اختياري)', s));
+          var cs = el('div', 'chips'); DAYS.forEach(function (dd) { cs.appendChild(chip(dd[1], x.days.indexOf(dd[1]) > -1, function () { var k = x.days.indexOf(dd[1]); if (k > -1) x.days.splice(k, 1); else x.days.push(dd[1]); })); });
+          var fl = el('div', 'field'); fl.appendChild(el('label', null, 'أيام الدكتور (سيبها فاضية لو كل أيام العيادة)')); fl.appendChild(cs); card.appendChild(fl);
+          if (d.doctors.length > 1) { var rm = el('button', 'rm', 'حذف الدكتور'); rm.type = 'button'; rm.addEventListener('click', function () { d.doctors.splice(i, 1); paint(); }); card.appendChild(rm); }
+        });
+      }
+      paint();
+      var add = el('button', 'btn ghost', '+ إضافة دكتور'); add.type = 'button'; add.addEventListener('click', function () { d.doctors.push({ name: '', specialty: '', days: [] }); paint(); }); f.appendChild(add);
+      var msg = el('p', 'msg'); f.appendChild(msg); nav(f);
+      f.addEventListener('submit', function (e) { e.preventDefault(); d.doctors = d.doctors.filter(function (x) { return x.name.trim(); }); if (!d.doctors.length) { d.doctors = [{ name: '', specialty: '', days: [] }]; R.setMsg(msg, 'اكتب اسم دكتور واحد على الأقل.', 'err'); paint(); return; } step = 3; draw(); });
+    }
+    function s4() {
+      head('الخدمات والأسعار', 'البوت بيرد على المرضى بالأسعار دي.');
+      var f = el('form'); body.appendChild(f); var list = el('div'); f.appendChild(list);
+      function paint() {
+        R.clear(list);
+        d.services.forEach(function (x, i) {
+          var card = el('div', 'card-i'); list.appendChild(card);
+          var n = I(x.name, 'text', { maxLength: 80 }); n.addEventListener('input', function () { x.name = n.value; });
+          card.appendChild(F('اسم الخدمة', n));
+          var r = el('div', 'row2'); var p = I(x.price, 'number', { min: 0, inputMode: 'numeric' }); p.dir = 'ltr'; p.addEventListener('input', function () { x.price = p.value; });
+          var du = I(x.dur, 'number', { min: 5, max: 240 }); du.dir = 'ltr'; du.addEventListener('input', function () { x.dur = du.value; });
+          r.appendChild(F('السعر (جنيه)', p)); r.appendChild(F('المدة (دقيقة)', du)); card.appendChild(r);
+          if (d.services.length > 1) { var rm = el('button', 'rm', 'حذف الخدمة'); rm.type = 'button'; rm.addEventListener('click', function () { d.services.splice(i, 1); paint(); }); card.appendChild(rm); }
+        });
+      }
+      paint();
+      var add = el('button', 'btn ghost', '+ إضافة خدمة'); add.type = 'button'; add.addEventListener('click', function () { d.services.push({ name: '', price: '', dur: d.slot }); paint(); }); f.appendChild(add);
+      var ex = el('textarea'); ex.rows = 3; ex.maxLength = 800; ex.value = d.extra; ex.placeholder = 'مثلاً: بنقبل فيزا، في جراج قدام العيادة…'; ex.style.marginTop = '18px';
+      f.appendChild(F('معلومات تانية يعرفها البوت (اختياري)', ex));
+      var msg = el('p', 'msg'); f.appendChild(msg); nav(f, true);
+      f.addEventListener('submit', async function (e) {
+        e.preventDefault(); d.extra = ex.value.trim();
+        var sv = d.services.filter(function (x) { return x.name.trim(); });
+        if (!sv.length) { R.setMsg(msg, 'اكتب خدمة واحدة على الأقل.', 'err'); return; }
+        d.services = sv; var b = R.$('nx'); b.disabled = true; R.setMsg(msg, 'بنحفظ…');
+        try { await save(d); await R.loadClinic(); if (edit) { R.toast('اتحفظت.'); } R.afterSetup(edit); }
+        catch (er) { R.setMsg(msg, R.err(er), 'err'); b.disabled = false; }
+      });
+    }
+    draw();
+  };
+
+  async function save(d) {
+    var sb = R.sb, st = R.state;
+    if (!st.clinicId) {
+      var r = await sb.rpc('register_clinic', { p_name: d.name, p_specialty: d.specialty }); if (r.error) throw r.error;
+      var m = await sb.from('clinic_members').select('clinic_id').limit(1); if (m.error || !m.data.length) throw (m.error || new Error('x')); st.clinicId = m.data[0].clinic_id;
+    }
+    var id = st.clinicId;
+    var names = DAYS.filter(function (x) { return d.days.indexOf(x[0]) > -1; }).map(function (x) { return x[1]; });
+    var u = await sb.from('clinics').update({ name: d.name, specialty: d.specialty, bot_name: d.bot, address: d.address, maps_link: d.maps || null, clinic_phone: d.phone, open_days: d.days.join(','), open_time: d.open, close_time: d.close, slot_minutes: d.slot, hours_text: names.join('، ') + ' من ' + d.open + ' إلى ' + d.close, extra_info: d.extra }).eq('id', id);
+    if (u.error) throw u.error;
+    var x = await sb.from('doctors').delete().eq('clinic_id', id); if (x.error) throw x.error;
+    x = await sb.from('doctors').insert(d.doctors.map(function (o) { return { clinic_id: id, name: o.name.trim(), specialty: o.specialty.trim() || null, days: o.days.join('، ') || null }; })); if (x.error) throw x.error;
+    x = await sb.from('services').delete().eq('clinic_id', id); if (x.error) throw x.error;
+    x = await sb.from('services').insert(d.services.map(function (o) { return { clinic_id: id, name: o.name.trim(), price_egp: o.price === '' ? null : +o.price, duration_min: +o.dur || d.slot }; })); if (x.error) throw x.error;
+  }
+})();

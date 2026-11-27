@@ -1,0 +1,221 @@
+(function () {
+  'use strict';
+  var cfg = window.RADD_CONFIG;
+  var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
+  var TZ = 'Africa/Cairo';
+  var R = window.R = { sb: sb, cfg: cfg, TZ: TZ, views: {}, live: ['today', 'chats', 'appts'],
+    state: { clinicId: null, clinic: null, doctors: [], services: [], convs: [], appts: [], plans: [], usage: null, liveAt: 0 } };
+
+  R.$ = function (id) { return document.getElementById(id); };
+  R.el = function (tag, cls, text) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  };
+  R.clear = function (n) { while (n.firstChild) n.removeChild(n.firstChild); return n; };
+
+  var ICONS = {
+    home: 'M3 11l9-8 9 8v10a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z',
+    chat: 'M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12z',
+    cal: 'M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM3 10h18M8 3v4M16 3v4',
+    clinic: 'M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M2 21h20M8 8h3M8 12h3M8 16h3',
+    card: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20',
+    check: 'M5 12l5 5L20 7',
+    out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
+    users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+    chart: 'M3 3v18h18M7 15l4-4 3 3 5-6',
+    bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
+    back: 'M9 6l6 6-6 6',
+    gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
+    link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'
+  };
+  R.icon = function (name) {
+    var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ic'); s.setAttribute('aria-hidden', 'true');
+    var p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', ICONS[name] || ''); s.appendChild(p);
+    return s;
+  };
+
+  var toastTimer;
+  R.toast = function (text) {
+    var t = R.$('toast');
+    if (!t) { t = R.el('div', 'toast'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
+    t.textContent = text; t.hidden = false;
+    clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+  };
+
+  R.err = function (e) {
+    var m = (e && e.message) || '';
+    if (/Invalid login/i.test(m)) return 'الإيميل أو كلمة السر غلط.';
+    if (/already registered|already been registered/i.test(m)) return 'الإيميل ده مسجل قبل كده. جرب تدخل.';
+    if (/rate limit|too many/i.test(m)) return 'محاولات كتير. استنى شوية وجرب تاني.';
+    if (/Password should|weak/i.test(m)) return 'كلمة السر ضعيفة. استخدم 8 حروف على الأقل.';
+    if (/Email not confirmed/i.test(m)) return 'لازم تأكد الإيميل الأول. شوف الرسالة اللي وصلتك.';
+    if (/same password/i.test(m)) return 'اختار كلمة سر مختلفة عن القديمة.';
+    if (/fetch|network|Failed/i.test(m)) return 'مفيش اتصال بالإنترنت. جرب تاني.';
+    return 'حصلت مشكلة. جرب تاني.';
+  };
+  R.setMsg = function (node, text, kind) { node.textContent = text || ''; node.className = 'msg' + (kind ? ' ' + kind : ''); };
+
+  // ---------- dates (Cairo) ----------
+  R.dayKey = function (d) { return new Date(d).toLocaleDateString('sv-SE', { timeZone: TZ }); };
+  R.timeLabel = function (iso) { return new Date(iso).toLocaleTimeString(R.loc, { timeZone: TZ, hour: 'numeric', minute: '2-digit' }); };
+  R.hm = function (iso) { return new Date(iso).toLocaleTimeString('en-GB', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }); };
+  R.dayLabel = function (key) {
+    var today = R.dayKey(Date.now()), tom = R.dayKey(Date.now() + 864e5);
+    if (key === today) return R.tr('النهارده');
+    if (key === tom) return R.tr('بكرة');
+    return new Date(key + 'T12:00:00Z').toLocaleDateString(R.loc, { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
+  };
+  R.dateLong = function (d) { return new Date(d).toLocaleDateString(R.loc, { timeZone: TZ, day: 'numeric', month: 'long', year: 'numeric' }); };
+  R.ago = function (iso) {
+    var m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
+    if (m < 1) return 'دلوقتي';
+    if (m < 60) return 'من ' + m + ' د';
+    var h = Math.round(m / 60);
+    if (h < 24) return 'من ' + h + ' س';
+    return 'من ' + Math.round(h / 24) + ' يوم';
+  };
+  R.initial = function (name) { var s = String(name || '').trim(); return s ? s.charAt(0) : '؟'; };
+  R.who = function (c) { return c.patient_name || ('+' + c.phone); };
+
+  // ---------- data ----------
+  R.loadClinic = async function () {
+    var st = R.state;
+    var m = await sb.from('clinic_members').select('clinic_id').limit(1);
+    if (m.error) throw m.error;
+    if (!m.data.length) return false;
+    var id = m.data[0].clinic_id; st.clinicId = id;
+    var res = await Promise.all([
+      sb.from('clinics').select('*').eq('id', id).single(),
+      sb.from('doctors').select('*').eq('clinic_id', id).order('id'),
+      sb.from('services').select('*').eq('clinic_id', id).order('id')
+    ]);
+    res.forEach(function (r) { if (r.error) throw r.error; });
+    st.clinic = res[0].data; st.doctors = res[1].data; st.services = res[2].data;
+    return st.doctors.length > 0 && st.services.length > 0;
+  };
+
+  R.loadLive = async function () {
+    var st = R.state, id = st.clinicId; if (!id) return;
+    var since = new Date(Date.now() - 36 * 3600e3).toISOString();
+    var res = await Promise.all([
+      sb.from('conversations').select('phone,patient_name,last_text,last_message_at,needs_attention,human_takeover,history').eq('clinic_id', id).order('last_message_at', { ascending: false }).limit(150),
+      sb.from('appointments').select('id,patient_phone,patient_name,service,doctor,starts_at,status').eq('clinic_id', id).gte('starts_at', since).order('starts_at', { ascending: true }).limit(400)
+    ]);
+    if (res[0].error) throw res[0].error;
+    if (res[1].error) throw res[1].error;
+    st.convs = res[0].data; st.appts = res[1].data; st.liveAt = Date.now();
+    R.updateBadges();
+  };
+
+  R.loadPlans = async function () {
+    if (R.state.plans.length) return R.state.plans;
+    var r = await sb.from('plans').select('*').order('sort');
+    if (r.error) throw r.error;
+    R.state.plans = r.data; return r.data;
+  };
+  R.loadUsage = async function () {
+    var r = await sb.rpc('clinic_usage', { p_clinic: R.state.clinicId });
+    if (r.error) throw r.error;
+    R.state.usage = r.data; return r.data;
+  };
+  R.attnCount = function () { return R.state.convs.filter(function (c) { return c.needs_attention; }).length; };
+
+  // ---------- shell + router ----------
+  var NAV_SIDE_EXTRA = [['stats', 'التقارير', 'chart']];
+  var NAV = [['today', 'اليوم', 'home'], ['chats', 'المحادثات', 'chat'], ['appts', 'الحجوزات', 'cal'], ['clinic', 'العيادة', 'clinic'], ['billing', 'الاشتراك', 'card']];
+  R.buildShell = function () {
+    var root = R.clear(R.$('root'));
+    var shell = R.el('div', 'shell'); root.appendChild(shell);
+
+    var side = R.el('aside', 'side'); shell.appendChild(side);
+    side.appendChild(R.el('div', 'logo', 'رَدّ'));
+    var nav = R.el('nav'); nav.setAttribute('aria-label', 'القائمة الرئيسية'); side.appendChild(nav);
+    NAV.concat(NAV_SIDE_EXTRA).forEach(function (n) {
+      var a = R.el('a'); a.href = '#/' + n[0]; a.dataset.r = n[0];
+      a.appendChild(R.icon(n[2])); a.appendChild(R.el('span', null, n[1]));
+      if (n[0] === 'chats') { var p = R.el('span', 'pip'); p.hidden = true; p.dataset.pip = '1'; a.appendChild(p); }
+      nav.appendChild(a);
+    });
+    var foot = R.el('div', 'foot');
+    foot.appendChild(R.el('b', null, (R.state.clinic && R.state.clinic.name) || ''));
+    var st = R.el('span', null); st.id = 'side-status'; foot.appendChild(st);
+    var sg = R.el('a', null, 'الإعدادات'); sg.href = '#/settings'; sg.dataset.r = 'settings'; sg.style.cssText = 'color:var(--pine-muted);font-size:14px'; foot.appendChild(sg);
+    var lo = R.el('button', null, 'خروج'); lo.type = 'button'; lo.addEventListener('click', R.logout); foot.appendChild(lo);
+    side.appendChild(foot);
+
+    var col = R.el('div'); shell.appendChild(col);
+    var top = R.el('header', 'topbar'); col.appendChild(top);
+    top.appendChild(R.el('span', 'logo', 'رَدّ'));
+    var tt = R.el('span', 'title'); tt.id = 'top-title'; top.appendChild(tt);
+    var gs = R.el('a', 'link'); gs.href = '#/settings'; gs.setAttribute('aria-label', 'الإعدادات'); gs.appendChild(R.icon('gear')); gs.style.cssText = 'display:inline-flex;align-items:center;margin-inline-end:10px'; top.appendChild(gs);
+    var lo2 = R.el('button', 'link', 'خروج'); lo2.type = 'button'; lo2.addEventListener('click', R.logout); top.appendChild(lo2);
+    var main = R.el('main', 'main'); main.id = 'view'; col.appendChild(main);
+
+    var tab = R.el('nav', 'tabbar'); tab.setAttribute('aria-label', 'التنقل'); shell.appendChild(tab);
+    NAV.forEach(function (n) {
+      var a = R.el('a'); a.href = '#/' + n[0]; a.dataset.r = n[0];
+      a.appendChild(R.icon(n[2])); a.appendChild(R.el('span', null, n[1]));
+      if (n[0] === 'chats') { var p = R.el('span', 'pip'); p.hidden = true; p.dataset.pip = '1'; a.appendChild(p); }
+      tab.appendChild(a);
+    });
+    R.updateBadges(); R.updateStatus();
+  };
+  R.updateBadges = function () {
+    var n = R.attnCount();
+    document.querySelectorAll('[data-pip]').forEach(function (p) { p.textContent = n; p.hidden = !n; });
+  };
+  R.updateStatus = function () {
+    var c = R.state.clinic, s = R.$('side-status'); if (!c || !s) return;
+    s.textContent = c.status === 'trial' ? 'تجربة مجانية' : c.status === 'active' ? 'اشتراك شغال' : c.status === 'past_due' ? 'الاشتراك منتهي' : 'موقوف';
+  };
+
+  R.route = function () {
+    var h = (location.hash || '#/today').replace(/^#\//, '').split('/');
+    var name = R.views[h[0]] ? h[0] : 'today';
+    R.cur = { name: name, param: h[1] ? decodeURIComponent(h[1]) : null };
+    document.querySelectorAll('[data-r]').forEach(function (a) { if (a.dataset.r === name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+    var v = R.views[name];
+    R.$('top-title').textContent = v.title;
+    document.title = R.tr(v.title + ' — رَدّ');
+    var box = R.clear(R.$('view'));
+    v.render(box, R.cur.param);
+    window.scrollTo(0, 0);
+  };
+  R.rerender = function () {
+    if (!R.cur || R.live.indexOf(R.cur.name) === -1 || !R.$('view')) return;
+    var ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName) && R.$('view').contains(ae) && ae.type !== 'radio') return;
+    var y = window.scrollY;
+    var box = R.$('view'); var sc = box.querySelector('.scroll'); var sy = sc ? sc.scrollTop : 0;
+    R.clear(box); R.views[R.cur.name].render(box, R.cur.param);
+    var sc2 = box.querySelector('.scroll'); if (sc2) sc2.scrollTop = sy;
+    window.scrollTo(0, y);
+  };
+  R.refresh = async function (quiet) {
+    try { await R.loadLive(); R.rerender(); } catch (e) { if (!quiet) R.toast('مقدرناش نحدّث البيانات.'); }
+  };
+  var timer;
+  R.startPolling = function () {
+    if (timer) return;
+    timer = setInterval(function () { if (!document.hidden && R.$('view')) R.refresh(true); }, 30000);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && R.$('view') && Date.now() - R.state.liveAt > 8000) R.refresh(true); });
+  };
+  R.stopPolling = function () { clearInterval(timer); timer = null; };
+
+  R.logout = async function () { await sb.auth.signOut(); location.hash = ''; location.reload(); };
+
+  R.update = async function (table, match, patch) {
+    var q = sb.from(table).update(patch);
+    Object.keys(match).forEach(function (k) { q = q.eq(k, match[k]); });
+    var r = await q; if (r.error) throw r.error;
+  };
+
+  R.startApp = async function () {
+    R.buildShell();
+    window.removeEventListener('hashchange', R.route); window.addEventListener('hashchange', R.route);
+    try { await R.loadLive(); } catch (e) {}
+    R.route(); R.startPolling();
+  };
+})();

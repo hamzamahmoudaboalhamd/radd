@@ -1,0 +1,5 @@
+// Public values only (safe to ship in the browser). Data is protected by RLS.
+window.RADD_CONFIG = {
+  SUPABASE_URL: "https://yxnmfmkjubllxfooyijq.supabase.co",
+  INSTAPAY:"hamza.dev@instapay", SUPABASE_KEY: "sb_publishable_4blzZ_q3xwlpvXwJzQd_-g_Y_UXK4Xf"
+};

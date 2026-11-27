@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>رَدّ — موظف استقبال واتساب لعيادتك</title>
+<meta name="description" content="رَدّ يرد على مرضى عيادتك على واتساب ويحجزلهم، حتى بعد ما العيادة تقفل. جرّب 14 يوم مجاناً.">
+<meta name="theme-color" content="#0a2e2a">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Readex+Pro:wght@400;500;700&display=swap">
+<style>
+:root{
+  --bg:#f4f8f6; --ink:#0c1f1b; --muted:#4d6560; --line:#d3e0db;
+  --teal:#0f766e; --teal-ink:#ffffff; --night:#0a2e2a; --night-2:#123f39;
+  --amber:#f0b44c; --bubble-out:#d6f0e2; --bubble-in:#ffffff;
+  --r:14px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.75 "Readex Pro","Segoe UI",Tahoma,system-ui,sans-serif;
+  padding-left:env(safe-area-inset-left);padding-right:env(safe-area-inset-right)}
+a{color:inherit}
+:focus-visible{outline:3px solid var(--teal);outline-offset:3px;border-radius:6px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 20px}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 28px;border-radius:12px;background:var(--teal);color:var(--teal-ink);font:700 17px/1 inherit;text-decoration:none}
+.btn.sm{min-height:42px;padding:0 18px;font-size:15px}
+.btn.light{background:#fff;color:var(--night)}
+.btn.line{background:transparent;color:var(--ink);border:1.5px solid var(--ink)}
+
+header{padding:calc(14px + env(safe-area-inset-top)) 0 14px}
+header .wrap{display:flex;justify-content:space-between;align-items:center}
+.logo{font:700 30px/1 inherit;color:var(--teal);text-decoration:none}
+
+/* hero */
+.hero{padding:28px 0 0}
+.hero .wrap{display:grid;gap:36px}
+h1{font:700 clamp(2.1rem,8vw,3.5rem)/1.3 inherit;margin:0 0 16px;letter-spacing:0}
+.lead{font-size:clamp(1.05rem,3.6vw,1.25rem);color:var(--muted);margin:0 0 26px;max-width:34em}
+.cta-row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.fine{font-size:14px;color:var(--muted);margin:14px 0 0}
+
+.night{background:var(--night);border-radius:22px;padding:20px 18px 22px;color:#e6f3ef;position:relative;overflow:hidden}
+.clock{display:flex;align-items:baseline;gap:10px;margin:0 4px 14px}
+.clock b{font:700 34px/1 inherit;color:var(--amber);direction:ltr}
+.clock span{font-size:14px;color:#9cc4bb}
+.chat{background:var(--night-2);border-radius:16px;padding:14px;display:flex;flex-direction:column;gap:9px;min-height:300px}
+.msg{max-width:86%;padding:9px 14px;border-radius:14px;font-size:16px;line-height:1.6;color:var(--ink)}
+.msg.in{align-self:flex-start;background:var(--bubble-in);border-end-start-radius:4px}
+.msg.out{align-self:flex-end;background:var(--bubble-out);border-end-end-radius:4px}
+.typing{align-self:flex-end;display:flex;gap:5px;padding:12px 16px;background:var(--bubble-out);border-radius:14px}
+.typing i{width:7px;height:7px;border-radius:50%;background:#4e8d7f;display:block}
+.notice{margin-top:12px;background:#fff;color:var(--ink);border-radius:12px;padding:12px 14px;display:flex;gap:12px;align-items:center;font-size:15px;line-height:1.5}
+.notice::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--teal);flex:none}
+.notice small{display:block;color:var(--muted);font-size:13px}
+.js .pending{display:none}
+@media (prefers-reduced-motion:no-preference){
+  .js .show{animation:pop .35s ease-out both}
+  .typing i{animation:blink 1s infinite}
+  .typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+}
+@keyframes pop{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes blink{0%,60%,100%{opacity:.3}30%{opacity:1}}
+
+/* sections */
+section{padding:64px 0 0}
+h2{font:700 clamp(1.6rem,5.5vw,2.2rem)/1.35 inherit;margin:0 0 22px}
+.defs{margin:0;padding:0;list-style:none;border-top:1.5px solid var(--ink)}
+.defs li{display:grid;gap:4px;padding:18px 0;border-bottom:1px solid var(--line)}
+.defs b{font-size:19px}
+.defs span{color:var(--muted)}
+.steps{margin:0;padding:0;list-style:none;display:grid;gap:14px;counter-reset:s}
+.steps li{counter-increment:s;display:grid;grid-template-columns:44px 1fr;gap:14px;align-items:start}
+.steps li::before{content:counter(s);width:44px;height:44px;border-radius:50%;background:var(--teal);color:#fff;display:grid;place-items:center;font:700 19px/1 inherit}
+.steps b{display:block;font-size:19px}
+.steps span{color:var(--muted)}
+
+.plans{display:grid;gap:14px}
+.plan{border:1.5px solid var(--line);background:#fff;border-radius:var(--r);padding:22px}
+.plan h3{margin:0 0 4px;font-size:19px}
+.plan .p{font:700 38px/1.2 inherit}
+.plan .p small{font:400 16px/1 inherit;color:var(--muted)}
+.plan p{margin:6px 0 0;color:var(--muted);font-size:15px}
+.incl{margin:18px 0 0;color:var(--muted);font-size:15px}
+
+details{border-bottom:1px solid var(--line);padding:16px 0}
+details:first-of-type{border-top:1.5px solid var(--ink)}
+summary{cursor:pointer;font-weight:500;font-size:18px;list-style:none;display:flex;justify-content:space-between;gap:12px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font-size:24px;line-height:1;color:var(--teal)}
+details[open] summary::after{content:"−"}
+details p{margin:10px 0 0;color:var(--muted)}
+
+.final{margin-top:72px;background:var(--night);color:#e6f3ef;padding:48px 0}
+.final h2{color:#fff;margin-bottom:12px}
+.final p{margin:0 0 24px;color:#9cc4bb}
+.final .cta-row{gap:12px}
+footer{padding:22px 0 calc(28px + env(safe-area-inset-bottom));font-size:14px;color:var(--muted)}
+
+@media (min-width:860px){
+  body{font-size:18px}
+  .hero{padding-top:56px}
+  .hero .wrap{grid-template-columns:1.05fr .95fr;align-items:center;gap:56px}
+  .defs li{grid-template-columns:260px 1fr;gap:28px}
+  .plans{grid-template-columns:repeat(3,1fr)}
+  section{padding-top:96px}
+}
+
+.seg{display:inline-flex;background:#fff;border:1.5px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{border:0;background:transparent;font:500 15px/1 inherit;padding:11px 18px;border-radius:9px;cursor:pointer;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--teal);color:#fff}
+.save{min-height:1.7em;margin:10px 0 18px;color:var(--teal);font-weight:500;font-size:15px}
+.plan{position:relative}
+.plan.best{border-color:var(--teal);box-shadow:0 0 0 1px var(--teal)}
+.plan .tag{position:absolute;top:-12px;inset-inline-start:18px;background:var(--teal);color:#fff;font-size:13px;padding:3px 12px;border-radius:99px}
+</style>
+</head>
+<body>
+<header><div class="wrap"><a class="logo" href="#top">رَدّ</a><a class="btn sm" href="index.html">ابدأ مجاناً</a></div></header>
+
+<main id="top">
+<div class="hero"><div class="wrap">
+  <div>
+    <h1>العيادة قفلت. رَدّ لسه بيردّ.</h1>
+    <p class="lead">موظف استقبال على واتساب العيادة. بيرد على المرضى ويحجزلهم في المواعيد الفاضية، بالليل وفي الإجازات، وأي سؤال طبي بيحوّله لفريقك.</p>
+    <div class="cta-row"><a class="btn" href="index.html">جرّب 14 يوم مجاناً</a><a class="btn line" href="#how">إزاي بيشتغل</a></div>
+    <p class="fine">من غير كارت. بعد التجربة الدفع شهري بتحويل إنستاباي.</p>
+  </div>
+
+  <div class="night" aria-label="مثال لمحادثة حجز على واتساب">
+    <div class="clock"><b>11:42</b><span>بالليل، والعيادة مقفولة</span></div>
+    <div class="chat" id="chat">
+      <div class="msg in" data-d="600">السلام عليكم، عايزة أحجز كشف بكرة</div>
+      <div class="msg out" data-d="1800" data-type="1">أهلاً بحضرتك. بكرة الساعة 4 العصر متاح. اسم حضرتك إيه؟</div>
+      <div class="msg in" data-d="1800">منى أحمد</div>
+      <div class="msg out" data-d="1800" data-type="1">تمام يا منى، حجزتلك الكشف بكرة الساعة 4 العصر. مستنيينك يا فندم.</div>
+    </div>
+    <div class="notice" id="notice" role="status"><div>حجز جديد اتسجّل في لوحة العيادة<small>منى أحمد · كشف · بكرة 4:00 العصر</small></div></div>
+  </div>
+</div></div>
+
+<section><div class="wrap">
+  <h2>بيعمل إيه بالظبط</h2>
+  <ul class="defs">
+    <li><b>بيرد ويحجز</b><span>بيرد بلهجة مصرية بسيطة، ويحجز في الأيام والساعات المتاحة بس، ومش بيحجز مرتين في نفس الميعاد.</span></li>
+    <li><b>بيفكّر المريض</b><span>بيبعت للمريض تذكير بالميعاد قبلها بيوم على واتساب.</span></li>
+    <li><b>الأسئلة الطبية للدكتور</b><span>أي سؤال عن تشخيص أو علاج أو دوا مش بيجاوب عليه. بيحوّله لفريقك ويعرّفك إنه محتاج رد.</span></li>
+    <li><b>لوحة تحكم على موبايلك</b><span>تشوف المحادثات والحجوزات، وتستلم أي محادثة بنفسك فالبوت يسكت، وتلغي أي حجز بضغطة.</span></li>
+  </ul>
+</div></section>
+
+<section id="how"><div class="wrap">
+  <h2>تبدأ إزاي</h2>
+  <ol class="steps">
+    <li><div><b>سجّل عيادتك</b><span>اسم العيادة والمواعيد والدكاترة والخدمات والأسعار. بياخد حوالي 5 دقايق.</span></div></li>
+    <li><div><b>ابعتلنا رقم واتساب العيادة</b><span>بنربطه معاك، وبيخلص في نفس اليوم.</span></div></li>
+    <li><div><b>ابدأ استقبل المرضى</b><span>من أول رسالة البوت بيرد، وإنت تتابع من اللوحة.</span></div></li>
+  </ol>
+</div></section>
+
+<section id="pricing"><div class="wrap">
+  <h2>الأسعار</h2>
+  <div class="seg" role="group" aria-label="مدة الاشتراك"><button type="button" data-m="1" aria-pressed="true">شهري</button><button type="button" data-m="3" aria-pressed="false">3 شهور</button><button type="button" data-m="12" aria-pressed="false">سنة</button></div>
+  <p class="save" id="save">&nbsp;</p>
+  <div class="plans" id="plans">
+    <div class="plan"><h3>الأساسية</h3><div class="p"><span data-base="600">600</span> <small>جنيه / <span class="per">شهر</span></small></div><p>للعيادة الصغيرة. لحد 300 مريض في الشهر ودكتورين.</p></div>
+    <div class="plan best"><span class="tag">الأكتر اختياراً</span><h3>المتقدمة</h3><div class="p"><span data-base="900">900</span> <small>جنيه / <span class="per">شهر</span></small></div><p>للعيادة اللي فيها أكتر من دكتور. لحد 1000 مريض في الشهر و5 دكاترة.</p></div>
+    <div class="plan"><h3>الشاملة</h3><div class="p"><span data-base="1500">1500</span> <small>جنيه / <span class="per">شهر</span></small></div><p>للمراكز والعيادات الكبيرة. لحد 3000 مريض في الشهر ودكاترة بلا حد.</p></div>
+  </div>
+  <p class="incl">كل الباقات فيها: الرد والحجز على واتساب، التذكيرات، ولوحة التحكم. أول 14 يوم مجاناً من غير كارت.</p>
+</div></section>
+
+<section><div class="wrap">
+  <h2>أسئلة بتتسأل</h2>
+  <details><summary>بيستبدل السكرتيرة؟</summary><p>لا. بيتعامل مع الاستقبال الروتيني: الأسعار والعنوان والمواعيد والحجز. أي حاجة مش متأكد منها أو طبية بيحوّلها لفريقك.</p></details>
+  <details><summary>إيه اللي بيحصل في رقم الواتساب بتاعي؟</summary><p>الرقم بيتربط بواتساب للأعمال. لازم ما يكونش شغال على تطبيق واتساب العادي، ولو كان شغال بنمسح الحساب الأول. بعد الربط الرد بيبقى من البوت ومن لوحة التحكم.</p></details>
+  <details><summary>فيه تكاليف تانية غير الاشتراك؟</summary><p>ميتا (واتساب) ممكن تحاسب على بعض الرسائل حسب أسعارها المعلنة، والحساب بتاعها بيتعمل باسم عيادتك مباشرة.</p></details>
+  <details><summary>بيانات مرضاي بتتشاف من حد؟</summary><p>كل عيادة ليها بياناتها المنفصلة، ومفيش عيادة تقدر تشوف بيانات عيادة تانية.</p></details>
+  <details><summary>الدفع إزاي؟</summary><p>تحويل شهري على إنستاباي، وبنفعّل الاشتراك أول ما نستلم التحويل.</p></details>
+</div></section>
+
+<div class="final"><div class="wrap">
+  <h2>جرّب على عيادتك الأسبوع ده</h2>
+  <p>14 يوم مجاناً. لو عندك سؤال قبل ما تبدأ كلمنا على واتساب.</p>
+  <div class="cta-row"><a class="btn light" href="index.html">ابدأ التجربة المجانية</a><a class="btn line" style="color:#fff;border-color:#fff" href="https://wa.me/201108703326">اسألنا على واتساب</a></div>
+</div></div>
+</main>
+<footer><div class="wrap">رَدّ، من Beyond AI.</div></footer>
+
+<script>
+(function(){
+  var seg=document.querySelectorAll('.seg button'),els=document.querySelectorAll('[data-base]'),per=document.querySelectorAll('.per'),sv=document.getElementById('save');
+  function price(b,m){return m===3?Math.round(b*3*.9):m===12?b*10:b}
+  function set(m){
+    seg.forEach(function(x){x.setAttribute('aria-pressed',String(+x.dataset.m===m))});
+    els.forEach(function(e){e.textContent=price(+e.dataset.base,m).toLocaleString('en-US')});
+    per.forEach(function(e){e.textContent=m===1?'شهر':m===3?'3 شهور':'سنة'});
+    sv.textContent=m===3?'خصم 10% على الدفع كل 3 شهور.':m===12?'شهرين مجانًا لما تدفع سنة.':'\u00a0';
+  }
+  seg.forEach(function(x){x.addEventListener('click',function(){set(+x.dataset.m)})});
+})();
+</script>
+<script>
+(function(){
+  var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+  if(reduce)return;
+  document.documentElement.classList.add('js');
+  var chat=document.getElementById('chat'),notice=document.getElementById('notice');
+  var msgs=[].slice.call(chat.querySelectorAll('.msg'));
+  msgs.forEach(function(m){m.classList.add('pending')});notice.classList.add('pending');
+  var t=0;
+  function reveal(el){el.classList.remove('pending');el.classList.add('show')}
+  msgs.forEach(function(m){
+    var d=Number(m.getAttribute('data-d'))||800;
+    if(m.getAttribute('data-type')){
+      var ty=document.createElement('div');ty.className='typing pending';ty.innerHTML='<i></i><i></i><i></i>';chat.insertBefore(ty,m);
+      setTimeout(function(){reveal(ty)},t+250);t+=d;
+      setTimeout(function(){ty.remove();reveal(m)},t);
+    }else{t+=d;setTimeout(function(){reveal(m)},t);}
+  });
+  setTimeout(function(){reveal(notice)},t+900);
+})();
+</script>
+</body>
+</html>
