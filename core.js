@@ -181,17 +181,17 @@
   window.addEventListener('hashchange', function () { if (R.state.clinic) R.updateStatus(); });
   var openMenu = null;
   R.closeMenu = function () { if (openMenu) { openMenu.btn.setAttribute('aria-expanded', 'false'); openMenu.el.remove(); openMenu = null; } };
-  R.acctButton = function (cls) {
-    var c = R.state.clinic || {};
+  R.acctButton = function (cls, cfg) {
+    var c = R.state.clinic || {}; cfg = cfg || { name: c.name, status: true, items: [['#/settings', 'الإعدادات', 'gear'], ['#/stats', 'التقارير', 'chart']] };
     var b = R.el('button', cls); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'القائمة');
-    b.appendChild(R.el('span', 'avatar', R.initial(c.name)));
-    if (cls === 'acct') { var t = R.el('span', 'acct-t'); t.appendChild(R.el('b', null, c.name || '')); var s = R.el('small', null, R.statusText()); s.dataset.status = '1'; t.appendChild(s); b.appendChild(t); }
+    b.appendChild(R.el('span', 'avatar', R.initial(cfg.name)));
+    if (cls === 'acct') { var t = R.el('span', 'acct-t'); t.appendChild(R.el('b', null, cfg.name || '')); var s = R.el('small', null, cfg.status ? R.statusText() : cfg.sub); if (cfg.status) s.dataset.status = '1'; t.appendChild(s); b.appendChild(t); }
     b.addEventListener('click', function (e) {
       e.stopPropagation(); var same = openMenu && openMenu.btn === b; R.closeMenu(); if (same) return;
       var m = R.el('div', 'menu'); m.setAttribute('role', 'menu');
-      var hd = R.el('div', 'hd'); hd.appendChild(R.el('b', null, c.name || '')); var s2 = R.el('small', null, R.statusText()); s2.dataset.status = '1'; hd.appendChild(s2); m.appendChild(hd);
-      [['settings', 'الإعدادات', 'gear'], ['stats', 'التقارير', 'chart']].forEach(function (x) {
-        var a = R.el('a'); a.href = '#/' + x[0]; a.setAttribute('role', 'menuitem'); a.appendChild(R.icon(x[2])); a.appendChild(R.el('span', null, x[1])); a.addEventListener('click', R.closeMenu); m.appendChild(a);
+      var hd = R.el('div', 'hd'); hd.appendChild(R.el('b', null, cfg.name || '')); var s2 = R.el('small', null, cfg.status ? R.statusText() : cfg.sub); if (cfg.status) s2.dataset.status = '1'; hd.appendChild(s2); m.appendChild(hd);
+      cfg.items.forEach(function (x) {
+        var a = R.el('a'); a.href = x[0]; a.setAttribute('role', 'menuitem'); a.appendChild(R.icon(x[2])); a.appendChild(R.el('span', null, x[1])); a.addEventListener('click', R.closeMenu); m.appendChild(a);
       });
       var lo = R.el('button', 'danger'); lo.type = 'button'; lo.setAttribute('role', 'menuitem'); lo.appendChild(R.icon('out')); lo.appendChild(R.el('span', null, 'خروج')); lo.addEventListener('click', R.logout); m.appendChild(lo);
       document.body.appendChild(m);
