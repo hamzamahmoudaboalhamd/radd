@@ -29,7 +29,7 @@
 
   R.showAuth = function (mode) {
     mode = mode || 'signup';
-    var main = shell(mode === 'signup' ? 'ابدأ تجربتك المجانية 14 يوم' : 'أهلاً بيك تاني', mode === 'signup' ? 'من غير كارت. البوت يشتغل في نص ساعة.' : 'ادخل بحسابك.');
+    var main = shell(mode === 'signup' ? 'اعمل حساب لعيادتك' : 'أهلاً بيك تاني', mode === 'signup' ? 'جهّز البيانات في دقايق وبعدها اشترك والبوت يبدأ يرد.' : 'ادخل بحسابك.');
     var seg = el('div', 'seg'); seg.style.marginBottom = '20px';
     [['signup', 'حساب جديد'], ['login', 'دخول']].forEach(function (m) {
       var b = el('button', null, m[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(m[0] === mode));

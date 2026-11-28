@@ -39,7 +39,7 @@
       if (mode === 'choose') {
         ch.appendChild(el('h1', null, 'أهلاً بيك في رَدّ')); ch.appendChild(el('p', 'sub', 'اختار اللي ينطبق عليك:'));
         function card(t, d, primary, fn) { var b2 = el('button', 'choice' + (primary ? ' primary' : '')); b2.type = 'button'; b2.appendChild(el('b', null, t)); b2.appendChild(el('span', null, d)); b2.addEventListener('click', fn); ch.appendChild(b2); }
-        card('سجّل عيادتك', 'بتبدأ تجربة مجانية 14 يوم وبتجهّز البوت في حوالي 5 دقايق.', true, function () { st.mode = 'new'; R.showSetup(false); });
+        card('سجّل عيادتك', 'بتجهّز البوت في حوالي 5 دقايق وبعدها تختار اشتراكك.', true, function () { st.mode = 'new'; R.showSetup(false); });
         card('انضم لعيادة موجودة', 'معاك كود دعوة من صاحب العيادة.', false, function () { st.mode = 'join'; R.showSetup(false); });
         return;
       }
@@ -186,7 +186,7 @@
   async function save(d) {
     var sb = R.sb, st = R.state;
     if (!st.clinicId) {
-      var r = await sb.rpc('register_clinic', { p_name: d.name, p_specialty: d.specialty }); if (r.error) throw r.error;
+      var r = await sb.rpc('register_clinic', { p_name: d.name, p_specialty: d.specialty, p_ref: (function () { try { return localStorage.getItem('radd_ref') || null; } catch (e) { return null; } })() }); if (r.error) throw r.error;
       var m = await sb.from('clinic_members').select('clinic_id').limit(1); if (m.error || !m.data.length) throw (m.error || new Error('x')); st.clinicId = m.data[0].clinic_id;
     }
     var id = st.clinicId;

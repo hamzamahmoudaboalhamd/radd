@@ -284,3 +284,14 @@ svg.ic{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;str
 .choice:hover{border-color:var(--brand)}
 .choice.primary{background:var(--brand);border-color:var(--brand);color:#fff}.choice.primary span{color:rgba(255,255,255,.85)}
 #jc{text-transform:uppercase}
+
+.feat{list-style:none;margin:6px 0 0;padding:0;font-size:13.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px}.feat li:before{content:'✓ ';color:var(--brand)}
+/* mobile overflow fixes */
+.cols>*,.stack,.panel,.panel-b,.main,.item{min-width:0}
+.main{overflow-x:hidden}
+.item b,.item .t1 b,.panel-b p,.set-row span{overflow-wrap:anywhere;word-break:break-word}
+.item .grow b{display:block}
+.panel-b .btn{max-width:100%}
+.plans .plan .box{min-width:0}
+.plan .box{flex-direction:column!important;align-items:flex-start!important;gap:8px}.plan .box .pr{order:-1;font-size:20px}
+.col{min-width:0}@media(min-width:1024px){.shell{display:grid;grid-template-columns:252px minmax(0,1fr)}}

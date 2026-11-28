@@ -1,5 +1,6 @@
 (function () {
   'use strict';
+  try { var rm = /[?&]ref=([A-Za-z0-9]{4,10})/.exec(location.search); if (rm) localStorage.setItem('radd_ref', rm[1].toUpperCase()); } catch (e) {}
   var cfg = window.RADD_CONFIG;
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
   var TZ = 'Africa/Cairo';
@@ -143,7 +144,7 @@
     var foot = R.el('div', 'foot'); side.appendChild(foot);
     foot.appendChild(R.acctButton('acct'));
 
-    var col = R.el('div'); shell.appendChild(col);
+    var col = R.el('div', 'col'); shell.appendChild(col);
     var top = R.el('header', 'topbar'); col.appendChild(top);
     top.appendChild(R.el('span', 'logo', 'رَدّ'));
     var tt = R.el('span', 'title'); tt.id = 'top-title'; top.appendChild(tt);
@@ -166,17 +167,18 @@
   };
   R.statusText = function () {
     var c = R.state.clinic || {};
-    return c.status === 'trial' ? 'تجربة مجانية' : c.status === 'active' ? 'اشتراك شغال' : c.status === 'past_due' ? 'الاشتراك منتهي' : 'موقوف';
+    return c.status === 'pending' ? 'بانتظار الاشتراك' : c.status === 'trial' ? 'تجربة' : c.status === 'active' ? 'اشتراك شغال' : c.status === 'past_due' ? 'الاشتراك منتهي' : 'موقوف';
   };
   R.updateStatus = function () {
     document.querySelectorAll('[data-status]').forEach(function (s) { s.textContent = R.statusText(); });
     var bar = R.$('subbar'), c = R.state.clinic; if (!bar || !c) return;
     var end = c.status === 'trial' ? c.trial_ends_at : c.paid_until, d = end ? Math.ceil((new Date(end) - Date.now()) / 864e5) : null, msg = null;
-    if (c.status === 'past_due') msg = 'اشتراكك منتهي والبوت متوقف. جدد عشان يرجع يرد.';
+    if (c.status === 'pending') msg = 'فعّل اشتراكك عشان البوت يبدأ يرد على المرضى.';
+    else if (c.status === 'past_due') msg = 'اشتراكك منتهي والبوت متوقف. جدد عشان يرجع يرد.';
     else if (d !== null && c.status === 'active' && d <= 7) msg = 'اشتراكك بينتهي ' + (d <= 0 ? 'النهاردة' : d === 1 ? 'بكرة' : 'بعد ' + d + ' أيام') + '.';
     else if (d !== null && c.status === 'trial' && d <= 3) msg = 'التجربة المجانية بتخلص ' + (d <= 0 ? 'النهاردة' : d === 1 ? 'بكرة' : 'بعد ' + d + ' أيام') + '.';
     R.clear(bar); bar.hidden = !msg || location.hash.indexOf('#/billing') === 0; if (!msg) return;
-    bar.appendChild(R.el('span', null, msg)); var a = R.el('a', 'btn sm', 'جدد الاشتراك'); a.href = '#/billing'; bar.appendChild(a);
+    bar.appendChild(R.el('span', null, msg)); var a = R.el('a', 'btn sm', c.status === 'pending' ? 'اشترك دلوقتي' : 'جدد الاشتراك'); a.href = '#/billing'; bar.appendChild(a);
   };
   window.addEventListener('hashchange', function () { if (R.state.clinic) R.updateStatus(); });
   var openMenu = null;
