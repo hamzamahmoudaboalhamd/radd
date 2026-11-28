@@ -2,7 +2,7 @@
   'use strict';
   var R = window.R, el = R.el, sb = R.sb;
   var D = { ov: null, st: null }, cur = { name: 'overview', param: null };
-  var STAT = { pending: ['بانتظار الاشتراك', 'warn'], trial: ['تجربة', 'brand'], active: ['شغالة', 'ok'], past_due: ['منتهية', 'bad'], paused: ['موقوفة', 'warn'] };
+  var STAT = { limit: ['وصلت الحد', 'bad'], pending: ['بانتظار الاشتراك', 'warn'], trial: ['تجربة', 'brand'], active: ['شغالة', 'ok'], past_due: ['منتهية', 'bad'], paused: ['موقوفة', 'warn'] };
   var PN = { none: 'بدون اشتراك', trial: 'تجربة', starter: 'الأساسية', pro: 'المتقدمة' };
   var WS = { requested: ['جديد', 'warn'], linking: ['بنربط', 'brand'], connected: ['اتربط', 'ok'], failed: ['فشل', 'bad'] };
   var PS = { pending: ['بانتظار التأكيد', 'warn'], confirmed: ['اتأكد', 'ok'], rejected: ['مرفوض', 'bad'] };
@@ -135,7 +135,7 @@
     var all = D.ov.clinics || []; var ph = pageH('العيادات', num(all.length) + ' عيادة'); ph.appendChild(exportBtn('clinics', all, [['name', 'الاسم'], ['specialty', 'التخصص'], ['email', 'الإيميل'], ['status', 'الحالة'], ['plan', 'الباقة'], ['paid_until', 'ينتهي'], ['wa_phone_id', 'واتساب'], ['conversations', 'محادثات'], ['appointments', 'حجوزات'], ['created_at', 'التسجيل']])); box.appendChild(ph);
     var p = el('section', 'panel'); box.appendChild(p);
     var fl = el('div', 'filters'); p.appendChild(fl);
-    [['all', 'الكل'], ['pending', 'بانتظار الاشتراك'], ['active', 'شغالة'], ['past_due', 'منتهية'], ['paused', 'موقوفة'], ['nowa', 'غير مربوطة']].forEach(function (f) { var l = el('label', 'chip'), i = el('input'); i.type = 'radio'; i.name = 'cf'; i.checked = cf === f[0]; i.addEventListener('change', function () { cf = f[0]; paint(); }); l.appendChild(i); l.appendChild(el('span', null, f[1])); fl.appendChild(l); });
+    [['all', 'الكل'], ['pending', 'بانتظار الاشتراك'], ['active', 'شغالة'], ['past_due', 'منتهية'], ['limit', 'وصلت الحد'], ['paused', 'موقوفة'], ['nowa', 'غير مربوطة']].forEach(function (f) { var l = el('label', 'chip'), i = el('input'); i.type = 'radio'; i.name = 'cf'; i.checked = cf === f[0]; i.addEventListener('change', function () { cf = f[0]; paint(); }); l.appendChild(i); l.appendChild(el('span', null, f[1])); fl.appendChild(l); });
     var sr = el('div', 'search'), si = el('input'); si.type = 'search'; si.placeholder = 'ابحث بالاسم أو الإيميل'; si.value = cq; si.setAttribute('aria-label', 'بحث'); sr.appendChild(si); p.appendChild(sr);
     var lst = el('div', 'list'); p.appendChild(lst);
     function draw() {
