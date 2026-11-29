@@ -2,80 +2,261 @@
   'use strict';
   var R = window.R, el = R.el, V = R.views;
   var PX = 64;
+  var WEEKDAYS = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
 
-  function panel(title, right) {
-    var p = el('section', 'panel'); var h = el('div', 'panel-h'); h.appendChild(el('h2', null, title)); if (right) h.appendChild(right); p.appendChild(h); return p;
+  function panel(title, right, ic) {
+    var p = el('section', 'panel');
+    var h = el('div', 'panel-h');
+    var ht = el('div', 'panel-h-title');
+    if (ic) ht.appendChild(R.icon(ic));
+    ht.appendChild(el('h2', null, title));
+    h.appendChild(ht);
+    if (right) h.appendChild(right);
+    p.appendChild(h);
+    return p;
   }
-  function empty(t, s) { var e = el('div', 'empty'); e.appendChild(el('b', null, t)); if (s) e.appendChild(el('span', null, s)); return e; }
-  function pageH(t, s) { var h = el('div', 'page-h'); var d = el('div'); d.appendChild(el('h1', null, t)); if (s) d.appendChild(el('p', null, s)); h.appendChild(d); return h; }
+  function empty(t, s, ic) {
+    var e = el('div', 'empty');
+    var box = el('div', 'empty-ic');
+    box.appendChild(R.icon(ic || 'sparkles'));
+    e.appendChild(box);
+    e.appendChild(el('b', null, t));
+    if (s) e.appendChild(el('span', null, s));
+    return e;
+  }
+  function pageH(t, s, acts) {
+    var h = el('div', 'page-h');
+    var d = el('div');
+    d.appendChild(el('h1', null, t));
+    if (s) d.appendChild(el('p', null, s));
+    h.appendChild(d);
+    if (acts && acts.length) {
+      var a = el('div', 'page-acts');
+      acts.forEach(function (n) { a.appendChild(n); });
+      h.appendChild(a);
+    }
+    return h;
+  }
   function badge(t, k) { return el('span', 'badge ' + (k || ''), t); }
-  function avatar(n, sm) { return el('span', 'avatar' + (sm ? ' sm' : ''), R.initial(n)); }
+  function avatar(n, cls) { return el('span', 'avatar' + (cls ? ' ' + cls : ''), R.initial(n)); }
   function waLink(phone) { return 'https://wa.me/' + String(phone).replace(/\D/g, ''); }
   function live(a) { return a.status !== 'cancelled'; }
   function toMin(t) { var p = String(t).split(':'); return (+p[0]) * 60 + (+p[1]); }
   function cairoMin(iso) { return toMin(R.hm(iso)); }
+
+  function kpiCard(val, lbl, sub, ic, opts) {
+    opts = opts || {};
+    var tag = opts.href ? 'a' : 'div';
+    var card = el(tag, 'kpi' + (opts.href ? ' clickable' : '') + (opts.alert ? ' alert' : ''));
+    if (opts.href) card.href = opts.href;
+    var top = el('div', 'kpi-top');
+    top.appendChild(el('span', 'kpi-lbl', lbl));
+    var icBox = el('span', 'kpi-ic'); icBox.appendChild(R.icon(ic || 'chart'));
+    top.appendChild(icBox);
+    card.appendChild(top);
+    card.appendChild(el('div', 'kpi-val', String(val)));
+    if (sub) card.appendChild(el('div', 'kpi-sub', sub));
+    return card;
+  }
+
+  function skelCards(count) {
+    var g = el('div', 'skel-grid');
+    for (var i = 0; i < (count || 3); i++) g.appendChild(el('div', 'skel card'));
+    return g;
+  }
+
+  function refreshBtn() {
+    var b = el('button', 'btn ghost sm');
+    b.type = 'button';
+    b.appendChild(R.icon('refresh'));
+    b.appendChild(el('span', null, 'تحديث'));
+    b.addEventListener('click', async function () {
+      b.disabled = true;
+      await R.refresh(false);
+      b.disabled = false;
+    });
+    return b;
+  }
+
+  function openApptModal(a) {
+    var st = R.state, c = st.clinic || {};
+    var body = el('div', 'stack');
+    var top = el('div'); top.style.cssText = 'display:flex;align-items:center;gap:12px';
+    top.appendChild(avatar(a.patient_name || a.patient_phone, 'lg'));
+    var g = el('div', 'grow');
+    g.appendChild(el('b', null, a.patient_name || ('+' + a.patient_phone)));
+    var ph = el('div', 'muted small ltr', '+' + String(a.patient_phone || '').replace(/^\+/, ''));
+    ph.style.textAlign = 'start';
+    g.appendChild(ph);
+    top.appendChild(g);
+    top.appendChild(live(a) ? badge('مؤكد', 'ok') : badge('ملغي', 'bad'));
+    body.appendChild(top);
+
+    var info = el('section', 'panel');
+    var list = el('div', 'list'); info.appendChild(list);
+    [
+      ['الموعد', R.dayLabel(R.dayKey(a.starts_at)) + ' · ' + R.timeLabel(a.starts_at)],
+      ['الخدمة', a.service || '—'],
+      ['الدكتور', a.doctor || '—'],
+      ['المدة', (c.slot_minutes || 30) + ' دقيقة']
+    ].forEach(function (x) {
+      var it = el('div', 'item');
+      it.appendChild(el('span', 'grow muted', x[0]));
+      it.appendChild(el('b', null, x[1]));
+      list.appendChild(it);
+    });
+    body.appendChild(info);
+
+    var foot = [];
+    var chatBtn = el('a', 'btn soft sm', 'المحادثة');
+    chatBtn.href = '#/chats/' + encodeURIComponent(a.patient_phone);
+    chatBtn.addEventListener('click', R.closeModal);
+    foot.push(chatBtn);
+
+    var wa = el('a', 'btn ghost sm', 'واتساب');
+    wa.href = waLink(a.patient_phone); wa.target = '_blank'; wa.rel = 'noopener';
+    foot.push(wa);
+
+    if (live(a)) {
+      var armed = false;
+      var cb = el('button', 'btn danger sm', 'إلغاء الحجز');
+      cb.type = 'button';
+      cb.addEventListener('click', async function () {
+        if (!armed) { armed = true; cb.textContent = 'أكيد؟ دوس تاني'; return; }
+        cb.disabled = true;
+        try {
+          await R.update('appointments', { id: a.id, clinic_id: st.clinicId }, { status: 'cancelled' });
+          R.closeModal();
+          await R.loadLive();
+          R.rerender();
+          R.toast('اتلغى الحجز.');
+        } catch (e) { R.toast(R.err(e)); cb.disabled = false; }
+      });
+      foot.push(cb);
+    }
+    R.modal('تفاصيل الحجز', body, foot);
+  }
+
+  function renderTimeline(host, rows, c) {
+    var o = toMin((c.open_time || '12:00').slice(0, 5)), cl = toMin((c.close_time || '21:00').slice(0, 5));
+    rows.forEach(function (a) { var m = cairoMin(a.starts_at); if (m < o) o = m; if (m + (c.slot_minutes || 30) > cl) cl = m + (c.slot_minutes || 30); });
+    var h0 = Math.floor(o / 60), h1 = Math.ceil(cl / 60);
+    var tl = el('div', 'tl'); tl.style.height = ((h1 - h0) * PX + 24) + 'px'; host.appendChild(tl);
+    for (var h = h0; h <= h1; h++) {
+      var hr = el('div', 'hr'); hr.style.top = (12 + (h - h0) * PX) + 'px';
+      hr.appendChild(el('span', null, new Date(2000, 0, 1, h).toLocaleTimeString(R.loc, { hour: 'numeric' }))); tl.appendChild(hr);
+    }
+    var nowM = cairoMin(new Date().toISOString());
+    var dur = c.slot_minutes || 30;
+    var items = rows.map(function (a) { var s = cairoMin(a.starts_at); return { a: a, s: s, e: s + dur, lane: 0 }; }).sort(function (x, y) { return x.s - y.s; });
+    items.forEach(function (it, i) { var used = {}; for (var j = 0; j < i; j++) if (items[j].e > it.s) used[items[j].lane] = 1; while (used[it.lane]) it.lane++; });
+    items.forEach(function (it) {
+      var lanes = 1; items.forEach(function (o2) { if (o2.s < it.e && o2.e > it.s) lanes = Math.max(lanes, o2.lane + 1, it.lane + 1); });
+      var ev = el('button', 'ev' + (it.e <= nowM ? ' past' : '')); ev.type = 'button';
+      ev.style.top = (12 + (it.s / 60 - h0) * PX) + 'px'; ev.style.height = Math.max(44, (dur / 60) * PX - 4) + 'px';
+      ev.style.insetInlineStart = 'calc(56px + (100% - 56px) * ' + it.lane + ' / ' + lanes + ')';
+      ev.style.insetInlineEnd = 'calc((100% - 56px) * ' + (lanes - it.lane - 1) + ' / ' + lanes + ')';
+      ev.appendChild(el('b', null, R.timeLabel(it.a.starts_at) + ' · ' + (it.a.patient_name || it.a.patient_phone)));
+      ev.appendChild(el('small', null, [it.a.service, it.a.doctor].filter(Boolean).join(' — ')));
+      ev.addEventListener('click', function () { openApptModal(it.a); });
+      tl.appendChild(ev);
+    });
+    if (nowM >= h0 * 60 && nowM <= h1 * 60) { var nw = el('div', 'now'); nw.style.top = (12 + (nowM / 60 - h0) * PX) + 'px'; tl.appendChild(nw); }
+  }
 
   // ================= TODAY =================
   V.today = { title: 'اليوم', render: function (box) {
     var st = R.state, c = st.clinic, today = R.dayKey(Date.now());
     var td = st.appts.filter(function (a) { return live(a) && R.dayKey(a.starts_at) === today; });
     var upc = st.appts.filter(function (a) { return live(a) && R.dayKey(a.starts_at) > today; });
-    box.appendChild(pageH('أهلاً، ' + (c.name || ''), R.dayLabel(today) + ' — ' + R.dateLong(Date.now())));
-    var stats = el('div', 'stats'); box.appendChild(stats);
-    [[td.length, 'النهارده'], [upc.length, 'الجاية'], [R.attnCount(), 'محتاجة رد']].forEach(function (x, i) {
-      var d = el('div', i === 2 && x[0] ? 'alert' : ''); d.appendChild(el('b', null, String(x[0]))); d.appendChild(el('span', null, x[1])); stats.appendChild(d);
-    });
-    var rp = el('a', 'btn ghost sm', 'عرض التقارير'); rp.href = '#/stats'; rp.style.cssText = 'margin-top:12px;display:inline-flex'; box.appendChild(rp);
-    var cols = el('div', 'cols'); cols.style.marginTop = '16px'; box.appendChild(cols);
+    var nowM = cairoMin(new Date().toISOString());
+    var tdDone = td.filter(function (a) { return cairoMin(a.starts_at) + (c.slot_minutes || 30) <= nowM; }).length;
+
+    var hero = el('section', 'hero-card');
+    var hText = el('div');
+    hText.appendChild(el('h1', null, 'أهلاً، ' + (c.name || '')));
+    hText.appendChild(el('p', null, R.dayLabel(today) + ' — ' + R.dateLong(Date.now())));
+    var hBadges = el('div', 'hero-badges');
+    var botActive = !!c.wa_phone_id && (c.status === 'active' || c.status === 'trial');
+    hBadges.appendChild(el('span', 'hero-pill', botActive ? 'البوت شغال على واتساب' : 'واتساب غير مربوط'));
+    if (c.hours_text) hBadges.appendChild(el('span', 'hero-pill', c.hours_text));
+    hText.appendChild(hBadges);
+    var hActs = el('div'); hActs.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:14px';
+    var rb = el('button', 'btn sm'); rb.type = 'button'; rb.style.cssText = 'background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.22)';
+    rb.appendChild(R.icon('refresh')); rb.appendChild(el('span', null, 'تحديث'));
+    rb.addEventListener('click', function () { R.refresh(false); });
+    hActs.appendChild(rb);
+    var rp = el('a', 'btn sm'); rp.href = '#/stats'; rp.style.cssText = 'background:#fff;color:#0a2e2a';
+    rp.appendChild(R.icon('chart')); rp.appendChild(el('span', null, 'عرض التقارير'));
+    hActs.appendChild(rp);
+    hText.appendChild(hActs);
+    hero.appendChild(hText);
+
+    var illu = el('img', 'hero-illu');
+    illu.src = 'assets/clinic-hero.jpg'; illu.alt = 'عيادة ذكية';
+    hero.appendChild(illu);
+    box.appendChild(hero);
+
+    var kpis = el('div', 'kpi-grid stagger');
+    kpis.appendChild(kpiCard(td.length, 'النهارده', td.length ? (tdDone + ' مكتمل · ' + (td.length - tdDone) + ' متبقي') : 'لا توجد مواعيد اليوم', 'cal', { href: '#/appts' }));
+    kpis.appendChild(kpiCard(upc.length, 'الجاية', 'خلال الأيام القادمة', 'clock', { href: '#/appts' }));
+    var attnN = R.attnCount();
+    kpis.appendChild(kpiCard(attnN, 'محتاجة رد', attnN ? 'رسائل بانتظار تدخل الفريق' : 'البوت متابع كل المحادثات', 'bell', { href: '#/chats', alert: attnN > 0 }));
+    kpis.appendChild(kpiCard(st.convs.length, 'المحادثات', 'آخر المحادثات على واتساب', 'users', { href: '#/patients' }));
+    box.appendChild(kpis);
+
+    var cols = el('div', 'cols'); cols.style.marginTop = '18px'; box.appendChild(cols);
     var left = el('div', 'stack'); var right = el('div', 'stack'); cols.appendChild(left); cols.appendChild(right);
 
-    // timeline
-    var tp = panel('جدول النهارده'); left.appendChild(tp);
-    if (!td.length) { tp.appendChild(empty('مفيش حجوزات النهارده', 'أول ما البوت يحجز لمريض هتلاقيه هنا.')); }
-    else {
-      var o = toMin((c.open_time || '12:00').slice(0, 5)), cl = toMin((c.close_time || '21:00').slice(0, 5));
-      td.forEach(function (a) { var m = cairoMin(a.starts_at); if (m < o) o = m; if (m + (c.slot_minutes || 30) > cl) cl = m + (c.slot_minutes || 30); });
-      var h0 = Math.floor(o / 60), h1 = Math.ceil(cl / 60);
-      var tl = el('div', 'tl'); tl.style.height = ((h1 - h0) * PX + 24) + 'px'; tp.appendChild(tl);
-      for (var h = h0; h <= h1; h++) {
-        var hr = el('div', 'hr'); hr.style.top = (12 + (h - h0) * PX) + 'px';
-        hr.appendChild(el('span', null, new Date(2000, 0, 1, h).toLocaleTimeString(R.loc, { hour: 'numeric' }))); tl.appendChild(hr);
-      }
-      var nowM = cairoMin(new Date().toISOString());
-      var dur = c.slot_minutes || 30;
-      var items = td.map(function (a) { var s = cairoMin(a.starts_at); return { a: a, s: s, e: s + dur, lane: 0 }; }).sort(function (x, y) { return x.s - y.s; });
-      items.forEach(function (it, i) { var used = {}; for (var j = 0; j < i; j++) if (items[j].e > it.s) used[items[j].lane] = 1; while (used[it.lane]) it.lane++; });
-      items.forEach(function (it) {
-        var lanes = 1; items.forEach(function (o2) { if (o2.s < it.e && o2.e > it.s) lanes = Math.max(lanes, o2.lane + 1, it.lane + 1); });
-        var ev = el('div', 'ev' + (it.e <= nowM ? ' past' : ''));
-        ev.style.top = (12 + (it.s / 60 - h0) * PX) + 'px'; ev.style.height = Math.max(44, (dur / 60) * PX - 4) + 'px';
-        ev.style.insetInlineStart = 'calc(54px + (100% - 54px) * ' + it.lane + ' / ' + lanes + ')';
-        ev.style.insetInlineEnd = 'calc((100% - 54px) * ' + (lanes - it.lane - 1) + ' / ' + lanes + ')';
-        ev.appendChild(el('b', null, R.timeLabel(it.a.starts_at) + ' · ' + (it.a.patient_name || it.a.patient_phone)));
-        ev.appendChild(el('small', null, [it.a.service, it.a.doctor].filter(Boolean).join(' — '))); tl.appendChild(ev);
-      });
-      if (nowM >= h0 * 60 && nowM <= h1 * 60) { var nw = el('div', 'now'); nw.style.top = (12 + (nowM / 60 - h0) * PX) + 'px'; tl.appendChild(nw); }
+    var allBtn = el('a', 'btn ghost xs', 'كل الحجوزات'); allBtn.href = '#/appts';
+    var tp = panel('جدول النهارده', allBtn, 'cal'); left.appendChild(tp);
+    if (!td.length) {
+      tp.appendChild(empty('مفيش حجوزات النهارده', 'أول ما البوت يحجز لمريض هتلاقيه هنا.', 'cal'));
+    } else {
+      renderTimeline(tp, td, c);
     }
 
-    // checklist
+    if (upc.length) {
+      var up = panel('أقرب المواعيد الجاية', badge(String(upc.length), 'brand'), 'clock');
+      left.appendChild(up);
+      upc.slice(0, 4).forEach(function (a) {
+        var r = el('button', 'item'); r.type = 'button';
+        r.appendChild(avatar(a.patient_name || a.patient_phone, 'sm'));
+        var g = el('div', 'grow');
+        var t1 = el('div', 't1'); t1.appendChild(el('b', null, a.patient_name || ('+' + a.patient_phone))); t1.appendChild(el('small', 'muted', R.dayLabel(R.dayKey(a.starts_at)) + ' · ' + R.timeLabel(a.starts_at)));
+        g.appendChild(t1);
+        g.appendChild(el('div', 't2', [a.service, a.doctor].filter(Boolean).join(' — ')));
+        r.appendChild(g);
+        r.addEventListener('click', function () { openApptModal(a); });
+        up.appendChild(r);
+      });
+    }
+
+    var attn = st.convs.filter(function (x) { return x.needs_attention; });
+    if (attn.length) {
+      var ap = panel('محتاجة رد منك', badge(String(attn.length), 'warn'), 'bell'); right.appendChild(ap);
+      var lst = el('div', 'list'); ap.appendChild(lst);
+      attn.slice(0, 5).forEach(function (cv) {
+        var it = el('button', 'item'); it.type = 'button'; it.appendChild(avatar(cv.patient_name || cv.phone));
+        var g = el('div', 'grow'); var t1 = el('div', 't1'); t1.appendChild(el('b', null, R.who(cv))); t1.appendChild(el('small', 'muted', R.ago(cv.last_message_at))); g.appendChild(t1); g.appendChild(el('div', 't2', cv.last_text || '')); it.appendChild(g);
+        it.appendChild(el('span', 'dot pulse'));
+        it.addEventListener('click', function () { location.hash = '#/chats/' + encodeURIComponent(cv.phone); }); lst.appendChild(it);
+      });
+    }
+
     var steps = [
       [true, 'بيانات العيادة', 'الدكاترة والخدمات والمواعيد جاهزة.', null],
       [!!c.wa_phone_id, 'ربط واتساب العيادة', 'من غيره البوت مش هيستقبل رسايل المرضى.', ['اربط الرقم', '#/clinic']],
       [c.status === 'active', 'تفعيل الاشتراك', c.status === 'pending' ? 'اشترك عشان البوت يبدأ يرد على المرضى.' : c.status === 'limit' ? 'وصلت لحد المحادثات. جدد عشان البوت يرجع يرد.' : 'اشتراكك منتهي. جدده عشان البوت يرجع يرد.', ['الباقات', '#/billing']]
     ];
     var needs = steps.some(function (s) { return !s[0]; });
-    var attn = st.convs.filter(function (x) { return x.needs_attention; });
-    if (attn.length) {
-      var ap = panel('محتاجة رد منك', badge(String(attn.length), 'warn')); right.appendChild(ap);
-      var lst = el('div', 'list'); ap.appendChild(lst);
-      attn.slice(0, 5).forEach(function (cv) {
-        var it = el('button', 'item'); it.type = 'button'; it.appendChild(avatar(cv.patient_name || cv.phone));
-        var g = el('div', 'grow'); var t1 = el('div', 't1'); t1.appendChild(el('b', null, R.who(cv))); t1.appendChild(el('small', 'muted', R.ago(cv.last_message_at))); g.appendChild(t1); g.appendChild(el('div', 't2', cv.last_text || '')); it.appendChild(g);
-        it.addEventListener('click', function () { location.hash = '#/chats/' + encodeURIComponent(cv.phone); }); lst.appendChild(it);
-      });
-    }
-    if (needs) {
-      var cp = panel('جهّز عيادتك'); right.appendChild(cp); var ul = el('ul', 'check'); cp.appendChild(ul);
+    if (needs && st.role !== 'staff') {
+      var doneCount = steps.filter(function (s) { return s[0]; }).length;
+      var cp = panel('جهّز عيادتك', badge(doneCount + ' / ' + steps.length, 'brand'), 'sparkles'); right.appendChild(cp);
+      var mwrap = el('div'); mwrap.style.cssText = 'padding:12px 20px 0';
+      var mt = el('div', 'meter'); var mi = el('i'); mi.style.width = Math.round(doneCount / steps.length * 100) + '%'; mt.appendChild(mi);
+      mwrap.appendChild(mt); cp.appendChild(mwrap);
+      var ul = el('ul', 'check'); cp.appendChild(ul);
       steps.forEach(function (s) {
         var li = el('li', s[0] ? 'done' : ''); var mk = el('span', 'mark'); if (s[0]) mk.appendChild(R.icon('check')); li.appendChild(mk);
         var d = el('div'); d.appendChild(el('b', null, s[1])); d.appendChild(el('span', null, s[2]));
@@ -83,18 +264,43 @@
         li.appendChild(d); ul.appendChild(li);
       });
     }
-    if (!attn.length && !needs) right.appendChild(panel('كله تمام')).appendChild(empty('مفيش حاجة محتاجة تدخلك', 'البوت شغال والمحادثات متابَعة.'));
+
+    // Doctors available today
+    var todayWeekday = new Date().toLocaleDateString('ar-EG', { timeZone: R.TZ, weekday: 'long' });
+    var docsToday = st.doctors.filter(function (doc) { return !doc.days || doc.days.indexOf(todayWeekday) > -1; });
+    if (docsToday.length) {
+      var dp = panel('الدكاترة المتاحين اليوم', badge(String(docsToday.length), 'ok'), 'doctor');
+      right.appendChild(dp);
+      docsToday.forEach(function (doc) {
+        var docCount = td.filter(function (a) { return a.doctor === doc.name; }).length;
+        var it = el('div', 'item');
+        it.appendChild(avatar(doc.name, 'sm'));
+        var g = el('div', 'grow');
+        g.appendChild(el('b', null, doc.name));
+        g.appendChild(el('div', 't2', doc.specialty || 'كل التخصصات'));
+        it.appendChild(g);
+        it.appendChild(badge(docCount + ' حجز', docCount ? 'brand' : ''));
+        dp.appendChild(it);
+      });
+    }
+
+    if (!attn.length && !needs && !docsToday.length) {
+      right.appendChild(panel('كله تمام', null, 'checkCircle')).appendChild(empty('مفيش حاجة محتاجة تدخلك', 'البوت شغال والمحادثات متابَعة.', 'checkCircle'));
+    }
   } };
 
   // ================= CHATS =================
   var cf = 'all', cq = '';
   function parseHist(h) { try { var a = JSON.parse(h || '[]'); return Array.isArray(a) ? a : []; } catch (e) { return []; } }
   V.chats = { title: 'المحادثات', render: function (box, phone) {
-    var st = R.state; box.appendChild(pageH('المحادثات', 'كل رسايل المرضى مع البوت.'));
+    var st = R.state;
+    box.appendChild(pageH('المحادثات', 'كل رسايل المرضى مع البوت.', [refreshBtn()]));
     var split = el('div', 'split' + (phone ? ' chat-open' : '')); box.appendChild(split);
     var lp = el('section', 'panel pane-list'); split.appendChild(lp);
     var fl = el('div', 'filters'); lp.appendChild(fl);
-    [['all', 'الكل'], ['attn', 'محتاجة رد'], ['human', 'مع الفريق']].forEach(function (f) {
+    var attnTotal = st.convs.filter(function (c) { return c.needs_attention; }).length;
+    var humanTotal = st.convs.filter(function (c) { return c.human_takeover; }).length;
+    [['all', 'الكل (' + st.convs.length + ')'], ['attn', 'محتاجة رد (' + attnTotal + ')'], ['human', 'مع الفريق (' + humanTotal + ')']].forEach(function (f) {
       var l = el('label', 'chip'); var i = el('input'); i.type = 'radio'; i.name = 'cf'; i.checked = cf === f[0]; l.appendChild(i); l.appendChild(el('span', null, f[1]));
       i.addEventListener('change', function () { cf = f[0]; R.rerender(); }); fl.appendChild(l);
     });
@@ -105,45 +311,59 @@
       R.clear(sc);
       var rows = st.convs.filter(function (c) {
         if (cf === 'attn' && !c.needs_attention) return false; if (cf === 'human' && !c.human_takeover) return false;
-        var q = cq.trim(); return !q || (c.patient_name || '').indexOf(q) > -1 || c.phone.indexOf(q) > -1;
+        var q = cq.trim().toLowerCase(); return !q || (c.patient_name || '').toLowerCase().indexOf(q) > -1 || c.phone.indexOf(q) > -1;
       });
-      if (!rows.length) { sc.appendChild(empty(st.convs.length ? 'مفيش نتايج' : 'لسه مفيش محادثات', st.convs.length ? 'جرب فلتر تاني.' : 'أول ما مريض يكلم البوت هتظهر هنا.')); return; }
+      if (!rows.length) { sc.appendChild(empty(st.convs.length ? 'مفيش نتايج' : 'لسه مفيش محادثات', st.convs.length ? 'جرب فلتر تاني.' : 'أول ما مريض يكلم البوت هتظهر هنا.', 'chat')); return; }
       rows.forEach(function (c) {
         var it = el('button', 'item' + (c.phone === phone ? ' on' : '')); it.type = 'button'; it.appendChild(avatar(c.patient_name || c.phone));
         var g = el('div', 'grow'); var t1 = el('div', 't1'); t1.appendChild(el('b', null, R.who(c))); t1.appendChild(el('small', 'muted', c.last_message_at ? R.ago(c.last_message_at) : '')); g.appendChild(t1);
         g.appendChild(el('div', 't2', c.last_text || '')); it.appendChild(g);
-        if (c.needs_attention) it.appendChild(el('span', 'dot')); else if (c.human_takeover) it.appendChild(badge('الفريق', 'brand'));
+        if (c.needs_attention) it.appendChild(el('span', 'dot pulse')); else if (c.human_takeover) it.appendChild(badge('الفريق', 'brand'));
         it.addEventListener('click', function () { location.hash = '#/chats/' + encodeURIComponent(c.phone); }); sc.appendChild(it);
       });
     }
     paintList();
     var cp = el('section', 'panel pane-chat'); split.appendChild(cp);
     var cv = phone && st.convs.filter(function (c) { return c.phone === phone; })[0];
-    if (!cv) { cp.appendChild(empty('اختار محادثة', 'دوس على محادثة من القايمة عشان تشوفها.')); return; }
-    var h = el('div', 'chat-h'); var back = el('button', 'btn ghost sm', 'رجوع'); back.type = 'button'; back.addEventListener('click', function () { location.hash = '#/chats'; }); back.className += ' back'; h.appendChild(back);
-    h.appendChild(avatar(cv.patient_name || cv.phone)); var g = el('div', 'grow'); g.appendChild(el('b', null, R.who(cv))); var ph = el('small', 'muted', '+' + cv.phone); ph.dir = 'ltr'; g.appendChild(ph); h.appendChild(g);
-    if (cv.human_takeover) h.appendChild(badge('انت اللي بترد', 'brand')); cp.appendChild(h);
+    if (!cv) { cp.appendChild(empty('اختار محادثة', 'دوس على محادثة من القايمة عشان تشوفها.', 'chat')); return; }
+
+    var h = el('div', 'chat-h');
+    var back = el('button', 'btn ghost sm back', 'رجوع'); back.type = 'button'; back.addEventListener('click', function () { location.hash = '#/chats'; }); h.appendChild(back);
+    h.appendChild(avatar(cv.patient_name || cv.phone));
+    var g = el('div', 'grow'); g.appendChild(el('b', null, R.who(cv)));
+    var ph = el('small', 'muted ltr', '+' + cv.phone); ph.style.display = 'block'; ph.style.textAlign = 'start'; g.appendChild(ph); h.appendChild(g);
+    var pAppts = st.appts.filter(function (a) { return a.patient_phone === cv.phone; });
+    if (pAppts.length) h.appendChild(badge(pAppts.length + ' حجز', 'brand'));
+    if (cv.human_takeover) h.appendChild(badge('انت اللي بترد', 'brand'));
+    cp.appendChild(h);
+
     var ms = el('div', 'msgs scroll'); cp.appendChild(ms);
-    var hist = parseHist(cv.history); if (!hist.length) ms.appendChild(empty('مفيش رسايل محفوظة'));
+    var hist = parseHist(cv.history); if (!hist.length) ms.appendChild(empty('مفيش رسايل محفوظة', null, 'chat'));
     hist.forEach(function (m) { ms.appendChild(el('div', 'bubble ' + (m.role === 'user' ? 'in' : 'out'), String(m.content || ''))); });
     setTimeout(function () { ms.scrollTop = ms.scrollHeight; }, 0);
+
     var f = el('div', 'chat-f'); cp.appendChild(f);
-    var wa = el('a', 'btn', 'افتح واتساب وردّ'); wa.href = waLink(cv.phone); wa.target = '_blank'; wa.rel = 'noopener'; f.appendChild(wa);
-    var tk = el('button', 'btn ghost', cv.human_takeover ? 'رجّع البوت يرد' : 'أنا هتولى الرد'); tk.type = 'button';
+    var wa = el('a', 'btn sm', 'افتح واتساب وردّ'); wa.href = waLink(cv.phone); wa.target = '_blank'; wa.rel = 'noopener'; f.appendChild(wa);
+    var tk = el('button', 'btn ghost sm', cv.human_takeover ? 'رجّع البوت يرد' : 'أنا هتولى الرد'); tk.type = 'button';
     tk.addEventListener('click', async function () {
       tk.disabled = true; try { var p = { human_takeover: !cv.human_takeover }; if (p.human_takeover) p.last_message_at = new Date().toISOString(); await R.update('conversations', { clinic_id: st.clinicId, phone: cv.phone }, p); await R.loadLive(); R.rerender(); R.toast(p.human_takeover ? 'البوت وقف رد على المحادثة دي.' : 'البوت رجع يرد.'); } catch (e) { R.toast(R.err(e)); tk.disabled = false; }
     }); f.appendChild(tk);
-    if (cv.needs_attention) { var ok = el('button', 'btn soft', 'تمام، اتعاملت'); ok.type = 'button';
-      ok.addEventListener('click', async function () { ok.disabled = true; try { await R.update('conversations', { clinic_id: st.clinicId, phone: cv.phone }, { needs_attention: false }); await R.loadLive(); R.rerender(); } catch (e) { R.toast(R.err(e)); ok.disabled = false; } }); f.appendChild(ok); }
-    if (cv.human_takeover) f.appendChild(el('p', 'hint', 'البوت واقف على المحادثة دي لحد ما ترجعه.'));
-    // reply composer (sent through the clinic's WhatsApp number)
+    if (cv.needs_attention) {
+      var ok = el('button', 'btn soft sm', 'تمام، اتعاملت'); ok.type = 'button';
+      ok.addEventListener('click', async function () { ok.disabled = true; try { await R.update('conversations', { clinic_id: st.clinicId, phone: cv.phone }, { needs_attention: false }); await R.loadLive(); R.rerender(); } catch (e) { R.toast(R.err(e)); ok.disabled = false; } });
+      f.appendChild(ok);
+    }
+    if (cv.human_takeover) { var hnt = el('p', 'hint', 'البوت واقف على المحادثة دي لحد ما ترجعه.'); hnt.style.width = '100%'; f.appendChild(hnt); }
+
     if (st.clinic.wa_phone_id) {
       var fresh = cv.last_message_at && (Date.now() - new Date(cv.last_message_at).getTime()) < 24 * 3600e3;
       var cm = el('form', 'chat-f'); cm.style.alignItems = 'flex-end';
-      var ta = el('textarea'); ta.rows = 2; ta.maxLength = 1500; ta.placeholder = 'اكتب ردك للمريض…'; ta.setAttribute('aria-label', 'رسالة'); ta.style.flex = '1'; ta.style.minWidth = '0';
-      var sd = el('button', 'btn', 'إرسال'); sd.type = 'submit'; sd.disabled = true; cm.appendChild(ta); cm.appendChild(sd);
+      var ta = el('textarea'); ta.rows = 2; ta.maxLength = 1500; ta.placeholder = 'اكتب ردك للمريض…'; ta.setAttribute('aria-label', 'رسالة'); ta.style.flex = '1'; ta.style.minWidth = '0'; ta.style.minHeight = '54px';
+      var sd = el('button', 'btn sm', 'إرسال'); sd.type = 'submit'; sd.disabled = true; sd.appendChild(R.icon('send'));
+      cm.appendChild(ta); cm.appendChild(sd);
       var sending = false; ta.addEventListener('input', function () { sd.disabled = sending || !ta.value.trim(); });
-      var chips = el('div', 'chips'); chips.style.width = '100%'; chips.hidden = true; cm.insertBefore(chips, cm.firstChild);
+      ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!sd.disabled) cm.requestSubmit(); } });
+      var chips = el('div', 'chips-row'); chips.style.width = '100%'; chips.hidden = true; cm.insertBefore(chips, cm.firstChild);
       R.sb.from('canned_replies').select('id,text').eq('clinic_id', st.clinicId).order('id').then(function (r) {
         (Array.isArray(r.data) ? r.data : []).forEach(function (q) { var b = el('button', 'chip-b', q.text); b.type = 'button'; b.title = q.text; b.addEventListener('click', function () { ta.value = (ta.value ? ta.value + ' ' : '') + q.text; ta.focus(); sd.disabled = sending || !ta.value.trim(); }); chips.appendChild(b); });
         chips.hidden = !chips.children.length;
@@ -169,9 +389,16 @@
   } };
 
   // ================= APPOINTMENTS =================
-  var selDay = null, cancelArm = null;
+  var selDay = null, cancelArm = null, apView = 'list', apQ = '', apDoc = 'all', apStat = 'all';
   V.appts = { title: 'الحجوزات', render: function (box) {
-    var st = R.state; box.appendChild(pageH('الحجوزات', 'المواعيد اللي البوت حجزها.'));
+    var st = R.state, c = st.clinic;
+    var seg = el('div', 'seg'); seg.style.width = 'auto';
+    [['list', 'قائمة'], ['tl', 'الجدول']].forEach(function (v) {
+      var b = el('button', null, v[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(apView === v[0]));
+      b.addEventListener('click', function () { apView = v[0]; R.rerender(); }); seg.appendChild(b);
+    });
+    box.appendChild(pageH('الحجوزات', 'المواعيد اللي البوت حجزها.', [seg, refreshBtn()]));
+
     var keys = []; for (var i = 0; i < 14; i++) keys.push(R.dayKey(Date.now() + i * 864e5));
     if (!selDay || keys.indexOf(selDay) < 0) selDay = keys[0];
     var strip = el('div', 'days'); box.appendChild(strip);
@@ -182,47 +409,307 @@
       b.appendChild(el('b', null, dt.toLocaleDateString(R.loc, { timeZone: 'UTC', day: 'numeric' }))); b.appendChild(el('i', null, n ? n + ' حجز' : ''));
       b.addEventListener('click', function () { selDay = k; cancelArm = null; R.rerender(); }); strip.appendChild(b);
     });
-    var p = panel(R.dayLabel(selDay)); box.appendChild(p);
-    var rows = st.appts.filter(function (a) { return R.dayKey(a.starts_at) === selDay; });
-    if (!rows.length) { p.appendChild(empty('مفيش حجوزات في اليوم ده')); return; }
-    rows.forEach(function (a) {
-      var r = el('div', 'appt' + (live(a) ? '' : ' off')); r.appendChild(el('span', 'tm', R.timeLabel(a.starts_at)));
-      var w = el('div', 'who'); w.appendChild(el('b', null, a.patient_name || a.patient_phone)); w.appendChild(el('span', null, [a.service, a.doctor].filter(Boolean).join(' — '))); r.appendChild(w);
-      var ac = el('div', 'acts'); r.appendChild(ac);
-      if (!live(a)) ac.appendChild(badge('ملغي', 'bad'));
-      else {
-        var wa = el('a', 'btn ghost sm', 'واتساب'); wa.href = waLink(a.patient_phone); wa.target = '_blank'; wa.rel = 'noopener'; ac.appendChild(wa);
-        var cb = el('button', 'btn danger sm', cancelArm === a.id ? 'أكيد؟ دوس تاني' : 'إلغاء'); cb.type = 'button';
-        cb.addEventListener('click', async function () {
-          if (cancelArm !== a.id) { cancelArm = a.id; R.rerender(); return; }
-          cb.disabled = true; try { await R.update('appointments', { id: a.id, clinic_id: st.clinicId }, { status: 'cancelled' }); cancelArm = null; await R.loadLive(); R.rerender(); R.toast('اتلغى الحجز.'); } catch (e) { R.toast(R.err(e)); cb.disabled = false; }
-        }); ac.appendChild(cb);
+
+    var dayAll = st.appts.filter(function (a) { return R.dayKey(a.starts_at) === selDay; });
+    var dayConfirmed = dayAll.filter(live).length;
+    var dayCancelled = dayAll.length - dayConfirmed;
+
+    var fb = el('div', 'filter-bar');
+    var si = el('input'); si.type = 'search'; si.value = apQ; si.placeholder = 'ابحث باسم المريض أو الرقم أو الخدمة…'; si.setAttribute('aria-label', 'بحث في الحجوزات');
+    fb.appendChild(si);
+    var ds = el('select'); ds.setAttribute('aria-label', 'تصفية حسب الدكتور');
+    var optAll = el('option', null, 'كل الدكاترة'); optAll.value = 'all'; ds.appendChild(optAll);
+    st.doctors.forEach(function (doc) { var o = el('option', null, doc.name); o.value = doc.name; if (apDoc === doc.name) o.selected = true; ds.appendChild(o); });
+    fb.appendChild(ds);
+    var ss = el('select'); ss.setAttribute('aria-label', 'تصفية حسب الحالة');
+    [['all', 'كل الحالات'], ['live', 'مؤكد'], ['cancelled', 'ملغي']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; if (apStat === x[0]) o.selected = true; ss.appendChild(o); });
+    fb.appendChild(ss);
+    box.appendChild(fb);
+
+    var summary = el('div'); summary.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px';
+    summary.appendChild(badge(R.dayLabel(selDay), 'brand'));
+    summary.appendChild(badge('مؤكد: ' + dayConfirmed, 'ok'));
+    if (dayCancelled) summary.appendChild(badge('ملغي: ' + dayCancelled, 'bad'));
+    box.appendChild(summary);
+
+    var p = panel(R.dayLabel(selDay), badge(String(dayAll.length), ''), 'cal'); box.appendChild(p);
+    var listHost = el('div'); p.appendChild(listHost);
+
+    function drawRows() {
+      R.clear(listHost);
+      var q = apQ.trim().toLowerCase();
+      var rows = dayAll.filter(function (a) {
+        if (apStat === 'live' && !live(a)) return false;
+        if (apStat === 'cancelled' && live(a)) return false;
+        if (apDoc !== 'all' && a.doctor !== apDoc) return false;
+        if (!q) return true;
+        return (a.patient_name || '').toLowerCase().indexOf(q) > -1 || String(a.patient_phone || '').indexOf(q) > -1 || (a.service || '').toLowerCase().indexOf(q) > -1;
+      });
+      if (!rows.length) {
+        listHost.appendChild(empty('مفيش حجوزات في اليوم ده', dayAll.length ? 'جرب تغيير الفلتر أو البحث.' : 'الحجوزات اللي البوت بيعملها بتظهر هنا.', 'cal'));
+        return;
       }
-      p.appendChild(r);
+      if (apView === 'tl') {
+        renderTimeline(listHost, rows.filter(live), c);
+        if (!rows.filter(live).length) listHost.appendChild(empty('كل الحجوزات في اليوم ده ملغية', null, 'cal'));
+        return;
+      }
+      rows.forEach(function (a) {
+        var r = el('div', 'appt' + (live(a) ? '' : ' off'));
+        r.appendChild(el('span', 'tm', R.timeLabel(a.starts_at)));
+        var w = el('div', 'who');
+        w.appendChild(el('b', null, a.patient_name || a.patient_phone));
+        w.appendChild(el('span', null, [a.service, a.doctor].filter(Boolean).join(' — ')));
+        w.style.cursor = 'pointer';
+        w.addEventListener('click', function () { openApptModal(a); });
+        r.appendChild(w);
+        var ac = el('div', 'acts'); r.appendChild(ac);
+        if (!live(a)) ac.appendChild(badge('ملغي', 'bad'));
+        else {
+          var det = el('button', 'btn soft sm', 'تفاصيل'); det.type = 'button';
+          det.addEventListener('click', function () { openApptModal(a); }); ac.appendChild(det);
+          var wa = el('a', 'btn ghost sm', 'واتساب'); wa.href = waLink(a.patient_phone); wa.target = '_blank'; wa.rel = 'noopener'; ac.appendChild(wa);
+          var cb = el('button', 'btn danger sm', cancelArm === a.id ? 'أكيد؟ دوس تاني' : 'إلغاء'); cb.type = 'button';
+          cb.addEventListener('click', async function () {
+            if (cancelArm !== a.id) { cancelArm = a.id; drawRows(); return; }
+            cb.disabled = true; try { await R.update('appointments', { id: a.id, clinic_id: st.clinicId }, { status: 'cancelled' }); cancelArm = null; await R.loadLive(); R.rerender(); R.toast('اتلغى الحجز.'); } catch (e) { R.toast(R.err(e)); cb.disabled = false; }
+          }); ac.appendChild(cb);
+        }
+        listHost.appendChild(r);
+      });
+    }
+    si.addEventListener('input', function () { apQ = si.value; drawRows(); });
+    ds.addEventListener('change', function () { apDoc = ds.value; drawRows(); });
+    ss.addEventListener('change', function () { apStat = ss.value; drawRows(); });
+    drawRows();
+  } };
+
+  // ================= PATIENTS DIRECTORY =================
+  var patQ = '', patF = 'all';
+  V.patients = { title: 'المرضى', render: function (box) {
+    var st = R.state;
+    box.appendChild(pageH('دليل المرضى', 'كل المرضى اللي تواصلوا أو حجزوا مع العيادة.', [refreshBtn()]));
+    var holder = el('div'); box.appendChild(holder);
+    holder.appendChild(skelCards(3));
+
+    Promise.all([
+      R.sb.from('conversations').select('phone,patient_name,last_text,last_message_at,needs_attention,human_takeover,created_at').eq('clinic_id', st.clinicId).order('last_message_at', { ascending: false }).limit(500),
+      R.sb.from('appointments').select('id,patient_phone,patient_name,service,doctor,starts_at,status').eq('clinic_id', st.clinicId).order('starts_at', { ascending: false }).limit(1000)
+    ]).then(function (res) {
+      if (!R.$('view') || !R.$('view').contains(holder)) return;
+      R.clear(holder);
+      var convs = res[0].data || [], appts = res[1].data || [];
+      var map = {};
+      function getP(phone) {
+        if (!map[phone]) map[phone] = { phone: phone, name: '', lastMsg: '', lastAt: null, needs: false, human: false, appts: [] };
+        return map[phone];
+      }
+      convs.forEach(function (c) {
+        var p = getP(c.phone);
+        if (c.patient_name) p.name = c.patient_name;
+        p.lastMsg = c.last_text || '';
+        p.lastAt = c.last_message_at || c.created_at;
+        p.needs = !!c.needs_attention;
+        p.human = !!c.human_takeover;
+      });
+      appts.forEach(function (a) {
+        var p = getP(a.patient_phone);
+        if (!p.name && a.patient_name) p.name = a.patient_name;
+        p.appts.push(a);
+      });
+      var list = Object.keys(map).map(function (k) { return map[k]; }).sort(function (a, b) {
+        var ta = a.lastAt ? new Date(a.lastAt).getTime() : (a.appts[0] ? new Date(a.appts[0].starts_at).getTime() : 0);
+        var tb = b.lastAt ? new Date(b.lastAt).getTime() : (b.appts[0] ? new Date(b.appts[0].starts_at).getTime() : 0);
+        return tb - ta;
+      });
+
+      var withAppts = list.filter(function (p) { return p.appts.some(live); }).length;
+      var attnCount = list.filter(function (p) { return p.needs; }).length;
+      var kpis = el('div', 'kpi-grid stagger');
+      kpis.appendChild(kpiCard(list.length, 'إجمالي المرضى', 'مسجلين من واتساب والحجوزات', 'users'));
+      kpis.appendChild(kpiCard(withAppts, 'مرضى بحجوزات', 'لديهم موعد مؤكد على الأقل', 'cal'));
+      kpis.appendChild(kpiCard(attnCount, 'يحتاجون متابعة', 'محادثات بانتظار رد الفريق', 'bell', { alert: attnCount > 0 }));
+      holder.appendChild(kpis);
+
+      var p = panel('سجل المرضى', badge(String(list.length), 'brand'), 'users');
+      p.style.marginTop = '18px';
+      holder.appendChild(p);
+
+      var fl = el('div', 'filters'); p.appendChild(fl);
+      [['all', 'الكل'], ['booked', 'حجزوا موعد'], ['attn', 'محتاجة رد']].forEach(function (f) {
+        var l = el('label', 'chip'); var i = el('input'); i.type = 'radio'; i.name = 'pf'; i.checked = patF === f[0];
+        i.addEventListener('change', function () { patF = f[0]; draw(); });
+        l.appendChild(i); l.appendChild(el('span', null, f[1])); fl.appendChild(l);
+      });
+      var sr = el('div', 'search'); var si = el('input'); si.type = 'search'; si.value = patQ; si.placeholder = 'ابحث باسم المريض أو رقم الموبايل…'; si.setAttribute('aria-label', 'بحث في المرضى');
+      sr.appendChild(si); p.appendChild(sr);
+
+      var tblHost = el('div'); p.appendChild(tblHost);
+
+      function openPatientModal(pt) {
+        var b = el('div', 'stack');
+        var hd = el('div'); hd.style.cssText = 'display:flex;align-items:center;gap:12px';
+        hd.appendChild(avatar(pt.name || pt.phone, 'lg'));
+        var g = el('div', 'grow');
+        g.appendChild(el('b', null, pt.name || ('+' + pt.phone)));
+        var ph = el('div', 'muted small ltr', '+' + pt.phone); ph.style.textAlign = 'start'; g.appendChild(ph);
+        hd.appendChild(g);
+        if (pt.needs) hd.appendChild(badge('محتاجة رد', 'warn'));
+        b.appendChild(hd);
+
+        var apPanel = panel('سجل الحجوزات (' + pt.appts.length + ')', null, 'cal');
+        if (!pt.appts.length) apPanel.appendChild(empty('لا توجد حجوزات مسجلة', 'تواصل عبر واتساب فقط.', 'cal'));
+        pt.appts.slice(0, 12).forEach(function (a) {
+          var it = el('div', 'item');
+          var gg = el('div', 'grow');
+          gg.appendChild(el('b', null, (a.service || 'كشف') + (a.doctor ? ' — ' + a.doctor : '')));
+          gg.appendChild(el('div', 't2', R.dateLong(a.starts_at) + ' · ' + R.timeLabel(a.starts_at)));
+          it.appendChild(gg);
+          it.appendChild(live(a) ? badge('مؤكد', 'ok') : badge('ملغي', 'bad'));
+          apPanel.appendChild(it);
+        });
+        b.appendChild(apPanel);
+
+        var chatBtn = el('a', 'btn soft sm', 'فتح المحادثة');
+        chatBtn.href = '#/chats/' + encodeURIComponent(pt.phone);
+        chatBtn.addEventListener('click', R.closeModal);
+        var wa = el('a', 'btn sm', 'واتساب');
+        wa.href = waLink(pt.phone); wa.target = '_blank'; wa.rel = 'noopener';
+        R.modal('ملف المريض', b, [chatBtn, wa]);
+      }
+
+      function draw() {
+        R.clear(tblHost);
+        var q = patQ.trim().toLowerCase();
+        var rows = list.filter(function (pt) {
+          if (patF === 'booked' && !pt.appts.some(live)) return false;
+          if (patF === 'attn' && !pt.needs) return false;
+          return !q || (pt.name || '').toLowerCase().indexOf(q) > -1 || pt.phone.indexOf(q) > -1;
+        });
+        if (!rows.length) {
+          tblHost.appendChild(empty('مفيش مرضى مطابقين', 'جرب تغيير البحث أو الفلتر.', 'users'));
+          return;
+        }
+        var wrap = el('div', 'table-wrap'); tblHost.appendChild(wrap);
+        var tbl = el('table', 'tbl'); wrap.appendChild(tbl);
+        var thead = el('thead'), hr = el('tr');
+        ['المريض', 'الحجوزات', 'آخر موعد', 'آخر تواصل', 'إجراءات'].forEach(function (col) { hr.appendChild(el('th', null, col)); });
+        thead.appendChild(hr); tbl.appendChild(thead);
+        var tbody = el('tbody'); tbl.appendChild(tbody);
+        rows.slice(0, 120).forEach(function (pt) {
+          var tr = el('tr');
+          var td1 = el('td');
+          var row = el('div'); row.style.cssText = 'display:flex;align-items:center;gap:10px';
+          row.appendChild(avatar(pt.name || pt.phone, 'sm'));
+          var nm = el('div'); nm.appendChild(el('b', null, pt.name || ('+' + pt.phone)));
+          var sub = el('div', 'muted small ltr', '+' + pt.phone); sub.style.textAlign = 'start'; nm.appendChild(sub);
+          row.appendChild(nm); td1.appendChild(row); tr.appendChild(td1);
+
+          var liveN = pt.appts.filter(live).length;
+          var td2 = el('td'); td2.appendChild(badge(liveN + ' حجز', liveN ? 'brand' : '')); tr.appendChild(td2);
+
+          var lastAp = pt.appts[0];
+          var td3 = el('td', 'small', lastAp ? (R.dateLong(lastAp.starts_at) + (lastAp.service ? ' · ' + lastAp.service : '')) : '—');
+          tr.appendChild(td3);
+
+          var td4 = el('td', 'small muted', pt.lastAt ? R.ago(pt.lastAt) : '—');
+          tr.appendChild(td4);
+
+          var td5 = el('td');
+          var act = el('div'); act.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
+          var vb = el('button', 'btn soft xs', 'الملف'); vb.type = 'button';
+          vb.addEventListener('click', function () { openPatientModal(pt); }); act.appendChild(vb);
+          var cb = el('a', 'btn ghost xs', 'المحادثة'); cb.href = '#/chats/' + encodeURIComponent(pt.phone); act.appendChild(cb);
+          td5.appendChild(act); tr.appendChild(td5);
+          tbody.appendChild(tr);
+        });
+      }
+      si.addEventListener('input', function () { patQ = si.value; draw(); });
+      draw();
+    }).catch(function () {
+      R.clear(holder);
+      holder.appendChild(empty('مقدرناش نحمّل البيانات', 'جرب تاني.', 'users'));
     });
   } };
 
-  // ================= CLINIC =================
+  // ================= CLINIC & DOCTORS =================
   var WSTAT = { requested: 'طلبك وصلنا. هنكلمك قريب نكمل الربط.', linking: 'بنربط الرقم دلوقتي. خليك قريب من التليفون عشان كود التأكيد.', failed: 'حصلت مشكلة في الربط. هنكلمك نحلها.' };
   V.clinic = { title: 'العيادة', render: function (box) {
-    var st = R.state, c = st.clinic; box.appendChild(pageH(c.name, c.specialty || ''));
-    var cols = el('div', 'cols'); box.appendChild(cols); var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
-    var eb = el('button', 'btn ghost sm', 'تعديل'); eb.type = 'button'; eb.addEventListener('click', function () { R.stopPolling(); R.showSetup(true); });
-    var p = panel('بيانات العيادة', eb); L.appendChild(p); var ls = el('div', 'list'); p.appendChild(ls);
-    [['العنوان', c.address], ['رقم العيادة', c.clinic_phone], ['المواعيد', c.hours_text], ['موظفة الاستقبال', c.bot_name]].forEach(function (x) {
-      var it = el('div', 'item'); it.style.cursor = 'default'; var g = el('div', 'grow'); g.appendChild(el('div', 't2', x[0])); g.appendChild(el('div', null, x[1] || '—')); it.appendChild(g); ls.appendChild(it);
-    });
-    var dp = panel('الدكاترة'); L.appendChild(dp);
-    st.doctors.forEach(function (d) { var it = el('div', 'item'); it.style.cursor = 'default'; it.appendChild(avatar(d.name, true)); var g = el('div', 'grow'); g.appendChild(el('b', null, d.name)); g.appendChild(el('div', 't2', [d.specialty, d.days].filter(Boolean).join(' — ') || 'كل أيام العيادة')); it.appendChild(g); dp.appendChild(it);
-      var ob = el('button', 'btn ghost sm', 'إجازات'); ob.type = 'button'; it.appendChild(ob);
-      var pnl = el('div', 'panel-b stack'); pnl.hidden = true; dp.appendChild(pnl);
+    var st = R.state, c = st.clinic;
+    var eb = el('button', 'btn sm', 'تعديل بيانات العيادة'); eb.type = 'button';
+    eb.appendChild(R.icon('edit'));
+    eb.addEventListener('click', function () { R.stopPolling(); R.showSetup(true); });
+
+    var hero = el('section', 'hero-card');
+    var ht = el('div');
+    ht.appendChild(el('h1', null, c.name || 'العيادة'));
+    ht.appendChild(el('p', null, [c.specialty, c.address].filter(Boolean).join(' · ') || 'إدارة بيانات العيادة والأطباء والخدمات'));
+    var hb = el('div', 'hero-badges');
+    hb.appendChild(el('span', 'hero-pill', 'موظفة الاستقبال: ' + (c.bot_name || 'سلمى')));
+    hb.appendChild(el('span', 'hero-pill', st.doctors.length + ' دكاترة · ' + st.services.length + ' خدمات'));
+    if (c.wa_phone_id) hb.appendChild(el('span', 'hero-pill', 'واتساب مربوط'));
+    ht.appendChild(hb);
+    var ha = el('div'); ha.style.marginTop = '14px';
+    var ebHero = el('button', 'btn sm'); ebHero.type = 'button'; ebHero.style.cssText = 'background:#fff;color:#0a2e2a';
+    ebHero.appendChild(R.icon('edit')); ebHero.appendChild(el('span', null, 'تعديل البيانات'));
+    ebHero.addEventListener('click', function () { R.stopPolling(); R.showSetup(true); });
+    ha.appendChild(ebHero);
+    ht.appendChild(ha);
+    hero.appendChild(ht);
+
+    var teamImg = el('img', 'hero-illu');
+    teamImg.src = 'assets/medical-team.jpg'; teamImg.alt = 'فريق أطباء العيادة';
+    hero.appendChild(teamImg);
+    box.appendChild(hero);
+
+    var cols = el('div', 'cols'); box.appendChild(cols);
+    var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
+
+    // Doctors cards panel
+    var dp = panel('الدكاترة', badge(String(st.doctors.length), 'brand'), 'doctor');
+    L.appendChild(dp);
+    var dwrap = el('div', 'panel-b'); dp.appendChild(dwrap);
+    var dgrid = el('div', 'cards-grid'); dwrap.appendChild(dgrid);
+    var todayKey = R.dayKey(Date.now());
+    st.doctors.forEach(function (d) {
+      var card = el('div', 'doc-card');
+      var dh = el('div', 'doc-head');
+      dh.appendChild(avatar(d.name, 'lg'));
+      var dg = el('div', 'grow');
+      dg.appendChild(el('h3', null, d.name));
+      dg.appendChild(el('span', null, d.specialty || 'تخصص عام'));
+      dh.appendChild(dg);
+      var docTodayCount = st.appts.filter(function (a) { return live(a) && R.dayKey(a.starts_at) === todayKey && a.doctor === d.name; }).length;
+      if (docTodayCount) dh.appendChild(badge(docTodayCount + ' اليوم', 'brand'));
+      card.appendChild(dh);
+
+      var dots = el('div', 'day-dots');
+      var docDays = d.days ? String(d.days).split('،').map(function (s) { return s.trim(); }) : [];
+      WEEKDAYS.forEach(function (wd) {
+        var active = !docDays.length || docDays.indexOf(wd) > -1;
+        dots.appendChild(el('span', 'day-dot' + (active ? ' on' : ''), wd));
+      });
+      card.appendChild(dots);
+
+      var ob = el('button', 'btn ghost sm', 'إجازات الدكتور'); ob.type = 'button';
+      card.appendChild(ob);
+
+      var pnl = el('div', 'stack'); pnl.hidden = true; pnl.style.cssText = 'border-top:1px solid var(--line);padding-top:12px';
+      card.appendChild(pnl);
       function loadOff() {
         R.sb.from('doctor_timeoff').select('id,off_date').eq('doctor_id', d.id).gte('off_date', new Date().toISOString().slice(0, 10)).order('off_date').then(function (r) {
           R.clear(pnl); pnl.appendChild(el('p', 'hint', 'الأيام اللي د. ' + d.name + ' مش موجود فيها. البوت مش هيحجز فيها.'));
-          (r.data || []).forEach(function (o) { var row = el('div', 'item'); row.style.cursor = 'default'; var gg = el('div', 'grow', R.dateLong(o.off_date + 'T12:00:00')); row.appendChild(gg); var x = el('button', 'btn ghost sm', 'حذف'); x.type = 'button'; x.addEventListener('click', async function () { await R.sb.from('doctor_timeoff').delete().eq('id', o.id); loadOff(); }); row.appendChild(x); pnl.appendChild(row); });
-          if (!(r.data || []).length) pnl.appendChild(el('p', 'muted', 'مفيش إجازات جاية.'));
-          var wr = el('div', 'copyrow'); var di = el('input'); di.type = 'date'; di.min = new Date().toISOString().slice(0, 10); wr.appendChild(di);
-          var ab = el('button', 'btn sm', 'ضيف إجازة'); ab.type = 'button'; ab.addEventListener('click', async function () {
+          (r.data || []).forEach(function (o) {
+            var row = el('div', 'item'); row.style.padding = '8px 4px';
+            row.appendChild(el('div', 'grow small', R.dateLong(o.off_date + 'T12:00:00')));
+            var x = el('button', 'btn danger xs', 'حذف'); x.type = 'button';
+            x.addEventListener('click', async function () { await R.sb.from('doctor_timeoff').delete().eq('id', o.id); loadOff(); });
+            row.appendChild(x); pnl.appendChild(row);
+          });
+          if (!(r.data || []).length) pnl.appendChild(el('p', 'muted small', 'مفيش إجازات جاية.'));
+          var wr = el('div', 'copyrow'); var di = el('input'); di.type = 'date'; di.min = new Date().toISOString().slice(0, 10); di.style.minHeight = '36px'; wr.appendChild(di);
+          var ab = el('button', 'btn sm', 'ضيف إجازة'); ab.type = 'button';
+          ab.addEventListener('click', async function () {
             if (!di.value) { R.toast('اختار التاريخ.'); return; }
             var rr = await R.sb.from('doctor_timeoff').upsert({ clinic_id: st.clinicId, doctor_id: d.id, off_date: di.value }, { onConflict: 'doctor_id,off_date' });
             if (rr.error) { R.toast(R.err(rr.error)); return; } loadOff();
@@ -230,21 +717,70 @@
         });
       }
       ob.addEventListener('click', function () { pnl.hidden = !pnl.hidden; if (!pnl.hidden) loadOff(); });
+      dgrid.appendChild(card);
     });
-    var sp = panel('الخدمات'); L.appendChild(sp);
-    st.services.forEach(function (s) { var it = el('div', 'item'); it.style.cursor = 'default'; var g = el('div', 'grow'); g.appendChild(el('b', null, s.name)); g.appendChild(el('div', 't2', s.duration_min + ' دقيقة')); it.appendChild(g); it.appendChild(el('b', null, s.price_egp != null ? s.price_egp + ' ج' : '—')); sp.appendChild(it); });
 
-    var wp = panel('واتساب العيادة', badge(c.wa_phone_id ? 'مربوط' : 'غير مربوط', c.wa_phone_id ? 'ok' : 'warn')); Rr.appendChild(wp);
+    // Services table panel
+    var sp = panel('الخدمات والأسعار', badge(String(st.services.length), ''), 'sparkles'); L.appendChild(sp);
+    var tw = el('div', 'table-wrap'); sp.appendChild(tw);
+    var tbl = el('table', 'tbl'); tw.appendChild(tbl);
+    var thead = el('thead'), thr = el('tr');
+    ['الخدمة', 'المدة', 'السعر'].forEach(function (col) { thr.appendChild(el('th', null, col)); });
+    thead.appendChild(thr); tbl.appendChild(thead);
+    var tbody = el('tbody'); tbl.appendChild(tbody);
+    st.services.forEach(function (s) {
+      var tr = el('tr');
+      tr.appendChild(el('td', null, s.name));
+      tr.appendChild(el('td', 'muted small', s.duration_min + ' دقيقة'));
+      var pr = el('td'); pr.appendChild(el('b', null, s.price_egp != null ? s.price_egp + ' ج' : '—')); tr.appendChild(pr);
+      tbody.appendChild(tr);
+    });
+
+    // Clinic details panel
+    var p = panel('بيانات العيادة', eb, 'clinic'); Rr.appendChild(p);
+    var ls = el('div', 'list'); p.appendChild(ls);
+    [['العنوان', c.address], ['رقم العيادة', c.clinic_phone], ['المواعيد', c.hours_text], ['موظفة الاستقبال', c.bot_name]].forEach(function (x) {
+      var it = el('div', 'item'); var g = el('div', 'grow'); g.appendChild(el('div', 't2', x[0])); g.appendChild(el('b', null, x[1] || '—')); it.appendChild(g); ls.appendChild(it);
+    });
+    if (c.maps_link) {
+      var mi = el('div', 'item'); var mg = el('div', 'grow'); mg.appendChild(el('div', 't2', 'الخريطة'));
+      var ma = el('a', 'link small', 'افتح الموقع على الخريطة'); ma.href = c.maps_link; ma.target = '_blank'; ma.rel = 'noopener';
+      mg.appendChild(ma); mi.appendChild(mg); ls.appendChild(mi);
+    }
+
+    // WhatsApp connection panel
+    var wp = panel('واتساب العيادة', badge(c.wa_phone_id ? 'مربوط' : 'غير مربوط', c.wa_phone_id ? 'ok' : 'warn'), 'chat'); Rr.appendChild(wp);
     var wb = el('div', 'panel-b stack'); wp.appendChild(wb);
-    if (c.wa_phone_id) { wb.appendChild(el('p', null, 'الواتساب مربوط والبوت شغال.')); return; }
-    var info = el('p', 'muted', 'جاري التحميل…'); wb.appendChild(info);
+    if (c.wa_phone_id) {
+      var okBox = el('div', 'wa-step');
+      okBox.appendChild(R.icon('checkCircle'));
+      okBox.appendChild(el('span', null, 'الواتساب مربوط والبوت شغال ويرد على رسائل المرضى تلقائياً.'));
+      wb.appendChild(okBox);
+      return;
+    }
+    var info = el('div', 'skel'); wb.appendChild(info);
     R.sb.from('wa_requests').select('phone,status,created_at').eq('clinic_id', st.clinicId).order('created_at', { ascending: false }).limit(1).then(function (r) {
       var last = r.data && r.data[0]; R.clear(wb);
-      if (last && last.status !== 'connected' && last.status !== 'failed') { wb.appendChild(el('p', null, WSTAT[last.status] || '')); var n = el('p', 'hint', 'الرقم: ' + last.phone); n.dir = 'auto'; wb.appendChild(n); return; }
+      if (last && last.status !== 'connected' && last.status !== 'failed') {
+        wb.appendChild(badge(last.status === 'linking' ? 'جاري الربط' : 'تم إرسال الطلب', 'brand'));
+        wb.appendChild(el('p', null, WSTAT[last.status] || ''));
+        var n = el('p', 'hint', 'الرقم: ' + last.phone); n.dir = 'auto'; wb.appendChild(n);
+        return;
+      }
       if (last && last.status === 'failed') wb.appendChild(el('p', 'msg err', WSTAT.failed));
-      var ol = el('ol', 'hint'); ol.style.paddingInlineStart = '18px';
-      ['الأفضل رقم جديد مخصص للعيادة: خط جديد أو رقم مش مستخدم على واتساب.', 'لو الرقم عليه واتساب أو واتساب بيزنس، لازم تمسح الحساب الأول: الإعدادات ← الحساب ← حذف حسابي. بعد الربط الرقم مش هيشتغل على تطبيق واتساب العادي، والرد هيبقى من البوت ومن لوحة التحكم.', 'سيب الشريحة في تليفون شغال. هيجيلك كود تأكيد برسالة أو مكالمة.', 'ابعت الطلب وهنكلمك على واتساب نكمل الربط. بيخلص في نفس اليوم.'].forEach(function (t) { ol.appendChild(el('li', null, t)); });
-      wb.appendChild(ol);
+      var ws = el('div', 'wa-steps');
+      [
+        'الأفضل رقم جديد مخصص للعيادة: خط جديد أو رقم مش مستخدم على واتساب.',
+        'لو الرقم عليه واتساب أو واتساب بيزنس، لازم تمسح الحساب الأول: الإعدادات ← الحساب ← حذف حسابي. بعد الربط الرقم مش هيشتغل على تطبيق واتساب العادي، والرد هيبقى من البوت ومن لوحة التحكم.',
+        'سيب الشريحة في تليفون شغال. هيجيلك كود تأكيد برسالة أو مكالمة.',
+        'ابعت الطلب وهنكلمك على واتساب نكمل الربط. بيخلص في نفس اليوم.'
+      ].forEach(function (t, idx) {
+        var row = el('div', 'wa-step');
+        row.appendChild(el('b', null, String(idx + 1)));
+        row.appendChild(el('span', null, t));
+        ws.appendChild(row);
+      });
+      wb.appendChild(ws);
       var inp = el('input'); inp.type = 'tel'; inp.dir = 'ltr'; inp.inputMode = 'tel'; inp.placeholder = '01xxxxxxxxx'; inp.id = 'wap';
       var f = el('div', 'field'); var lb = el('label', null, 'رقم واتساب العيادة'); lb.htmlFor = 'wap'; f.appendChild(lb); f.appendChild(inp); wb.appendChild(f);
       var b = el('button', 'btn block', 'ابعت الطلب'); b.type = 'button'; wb.appendChild(b); var m = el('p', 'msg'); wb.appendChild(m);
@@ -252,14 +788,13 @@
         var ph = inp.value.replace(/\D/g, ''); if (ph.indexOf('00') === 0) ph = ph.slice(2); if (/^01\d{9}$/.test(ph)) ph = '2' + ph;
         if (!/^20\d{10}$/.test(ph)) { R.setMsg(m, 'اكتب رقم موبايل مصري صحيح (01xxxxxxxxx).', 'err'); return; }
         b.disabled = true; var x = await R.sb.from('wa_requests').insert({ clinic_id: st.clinicId, phone: ph });
-        if (x.error) { R.setMsg(m, R.err(x.error), 'err'); b.disabled = false; return; } R.rerender ? V.clinic.render(R.clear(R.$('view'))) : 0;
+        if (x.error) { R.setMsg(m, R.err(x.error), 'err'); b.disabled = false; return; } V.clinic.render(R.clear(R.$('view')));
       });
     });
   } };
 
   // ================= BILLING =================
   var bPlan = null, bMonths = 1;
-  function price(monthly, months) { return months === 3 ? Math.round(monthly * 3 * 0.9) : months === 12 ? monthly * 10 : monthly; }
   var PNAME = { starter: 'الأساسية', pro: 'المتقدمة' };
   var PSTAT = { pending: ['بانتظار التأكيد', 'warn'], confirmed: ['اتأكد', 'ok'], approved: ['اتأكد', 'ok'], rejected: ['مرفوض', 'bad'] };
   function receipt(p, c) {
@@ -273,7 +808,7 @@
   }
   V.billing = { title: 'الاشتراك', render: function (box) {
     var st = R.state, c = st.clinic; box.appendChild(pageH('الاشتراك', 'مدة الاشتراك وسجل الدفع.'));
-    var holder = el('div'); box.appendChild(holder); holder.appendChild(el('p', 'muted', 'جاري التحميل…'));
+    var holder = el('div'); box.appendChild(holder); holder.appendChild(skelCards(2));
     Promise.all([R.loadPlans(), R.loadUsage().catch(function () { return null; }), R.sb.from('payments').select('id,plan,months,amount_egp,status,reference,created_at,confirmed_at').eq('clinic_id', st.clinicId).order('created_at', { ascending: false }).limit(8)]).then(function (res) {
       if (!R.$('view') || !R.$('view').contains(holder)) return;
       R.clear(holder); var plans = res[0], usage = res[1], pays = res[2].data || [];
@@ -281,7 +816,7 @@
       var firstPay = !pays.some(function (p) { return p.status === 'confirmed' || p.status === 'approved'; });
       var cols = el('div', 'cols'); holder.appendChild(cols); var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
 
-      var s = panel('حالة الاشتراك', badge(c.status === 'pending' ? 'بانتظار الاشتراك' : c.status === 'active' ? 'شغال' : c.status === 'past_due' ? 'منتهي' : c.status === 'limit' ? 'وصل الحد' : 'موقوف', c.status === 'active' ? 'ok' : c.status === 'pending' ? 'warn' : 'bad')); Rr.appendChild(s);
+      var s = panel('حالة الاشتراك', badge(c.status === 'pending' ? 'بانتظار الاشتراك' : c.status === 'active' ? 'شغال' : c.status === 'past_due' ? 'منتهي' : c.status === 'limit' ? 'وصل الحد' : 'موقوف', c.status === 'active' ? 'ok' : c.status === 'pending' ? 'warn' : 'bad'), 'shield'); Rr.appendChild(s);
       var sb = el('div', 'panel-b stack'); s.appendChild(sb);
       sb.appendChild(el('p', null, c.paid_until ? 'ينتهي في ' + R.dateLong(c.paid_until) : 'مفيش اشتراك مدفوع لسه.'));
       if (usage) {
@@ -292,33 +827,39 @@
           sb.appendChild(d);
         });
       }
-      var hp = panel('سجل الدفع'); Rr.appendChild(hp);
-      if (!pays.length) hp.appendChild(empty('مفيش مدفوعات لسه')); pays.forEach(function (p) {
-        var it = el('div', 'item'); it.style.cursor = 'default'; var g = el('div', 'grow'); g.appendChild(el('b', null, (PNAME[p.plan] || p.plan) + ' — ' + p.months + ' شهر')); g.appendChild(el('div', 't2', R.dateLong(p.created_at))); it.appendChild(g);
+      var hp = panel('سجل الدفع', null, 'card'); Rr.appendChild(hp);
+      if (!pays.length) hp.appendChild(empty('مفيش مدفوعات لسه', null, 'card'));
+      pays.forEach(function (p) {
+        var it = el('div', 'item'); var g = el('div', 'grow'); g.appendChild(el('b', null, (PNAME[p.plan] || p.plan) + ' — ' + p.months + ' شهر')); g.appendChild(el('div', 't2', R.dateLong(p.created_at))); it.appendChild(g);
         it.appendChild(el('b', null, p.amount_egp + ' ج')); var sv = PSTAT[p.status] || [p.status, '']; it.appendChild(badge(sv[0], sv[1]));
         if (p.status === 'confirmed' || p.status === 'approved') { var rb = el('button', 'btn ghost sm', 'إيصال'); rb.type = 'button'; rb.addEventListener('click', function () { receipt(p, c); }); it.appendChild(rb); }
         hp.appendChild(it);
       });
 
-      var pp = panel('اختار اشتراكك'); L.appendChild(pp); var pb = el('div', 'panel-b'); pp.appendChild(pb);
-      var seg = el('div', 'seg'); seg.hidden = true; pb.appendChild(seg);
+      var pp = panel('اختار اشتراكك', null, 'sparkles'); L.appendChild(pp); var pb = el('div', 'panel-b'); pp.appendChild(pb);
       var list = el('div', 'plans'); pb.appendChild(list); var sum = el('div', 'sum'); pb.appendChild(sum);
       var FEAT = { starter: ['رد وحجز تلقائي على واتساب 24 ساعة', 'لوحة المحادثات والحجوزات', 'تحويل للموظف عند الحاجة', 'تقارير ومواعيد ودكاترة', 'حتى 500 محادثة في الشهر'], pro: ['كل مزايا الأساسية', 'محادثات من غير حد', 'حسابات للموظفين بصلاحيات', 'أولوية في الدعم'] };
       function paint() {
         R.clear(list);
         plans.forEach(function (p) {
           var l = el('label', 'plan'); var i = el('input'); i.type = 'radio'; i.name = 'plan'; i.checked = p.code === bPlan; i.addEventListener('change', function () { bPlan = p.code; paint(); }); l.appendChild(i);
-          var bx = el('div', 'box'); var g = el('div'); g.appendChild(el('b', null, p.name)); var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); g.appendChild(ul); bx.appendChild(g);
-          bx.appendChild(el('span', 'pr', p.monthly_egp + ' ج / شهر')); l.appendChild(bx); list.appendChild(l);
+          var bx = el('div', 'box');
+          var hdr = el('div'); hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px';
+          hdr.appendChild(el('b', null, p.name));
+          hdr.appendChild(el('span', 'pr', p.monthly_egp + ' ج / شهر'));
+          bx.appendChild(hdr);
+          var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); bx.appendChild(ul);
+          l.appendChild(bx); list.appendChild(l);
         });
         var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; var dp = c.referral_discount_pct || 0, fee = firstPay ? (cur.setup_fee || 0) : 0, mo2 = Math.round(cur.monthly_egp * (100 - dp) / 100); R.clear(sum);
         function srow(a, b, strong) { var r2 = el('div'); r2.style.cssText = 'display:flex;justify-content:space-between;gap:8px'; r2.appendChild(el('span', null, a)); r2.appendChild(el(strong ? 'b' : 'span', null, b)); sum.appendChild(r2); }
         srow(dp ? 'الاشتراك الشهري (بعد خصم ' + dp + '%)' : 'الاشتراك الشهري', mo2 + ' ج'); if (fee) { srow('رسوم التجهيز (مرة واحدة)', fee + ' ج'); } srow('الإجمالي', (mo2 + fee) + ' ج', true); if (fee) { var fn = el('p', 'hint', 'رسوم التجهيز بتتدفع مرة واحدة بس مع أول اشتراك، وبتغطي مراجعة بيانات عيادتك وربط واتساب وتجربة البوت. من الشهر الجاي بتدفع الاشتراك الشهري بس.'); fn.style.margin = '4px 0 0'; sum.appendChild(fn); }
       }
       paint();
-      var steps = el('div', 'stack'); steps.style.marginTop = '8px'; pb.appendChild(steps);
+      var steps = el('div', 'stack'); steps.style.marginTop = '12px'; pb.appendChild(steps);
       steps.appendChild(el('p', 'hint', '1. حوّل المبلغ على إنستاباي:'));
       var cr = el('div', 'copyrow'); var code = el('code', null, R.cfg.INSTAPAY); cr.appendChild(code); var cb = el('button', 'btn ghost sm', 'نسخ'); cb.type = 'button';
+      cb.appendChild(R.icon('copy'));
       cb.addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(R.cfg.INSTAPAY) : Promise.reject()).then(function () { R.toast('اتنسخ.'); }, function () { R.toast('انسخه يدوي.'); }); }); cr.appendChild(cb); steps.appendChild(cr);
       steps.appendChild(el('p', 'hint', '2. اكتب رقم العملية أو رقم الموبايل اللي حوّلت منه، وبعدين دوس "حوّلت". هنفعّل اشتراكك خلال ساعات.'));
       var ref = el('input'); ref.dir = 'ltr'; ref.maxLength = 60; ref.id = 'ref'; var rf = el('div', 'field'); var rl = el('label', null, 'رقم العملية / موبايل المحوِّل'); rl.htmlFor = 'ref'; rf.appendChild(rl); rf.appendChild(ref); steps.appendChild(rf);
@@ -330,7 +871,7 @@
         if (r.error) { R.setMsg(msg, R.err(r.error), 'err'); go.disabled = false; return; }
         R.toast('وصلنا. هنفعّل اشتراكك قريب.'); V.billing.render(R.clear(R.$('view')));
       });
-    }).catch(function () { R.clear(holder); holder.appendChild(empty('مقدرناش نحمّل البيانات', 'جرب تاني.')); });
+    }).catch(function () { R.clear(holder); holder.appendChild(empty('مقدرناش نحمّل البيانات', 'جرب تاني.', 'card')); });
   } };
 
   // ================= STATS =================
@@ -339,30 +880,104 @@
     var g = el('div', 'bars'); host.appendChild(g);
     rows.forEach(function (r) { var d = el('div', 'bar-row'); d.appendChild(el('span', null, r[0])); var t = el('div', 'tr'), i = el('i'); i.style.width = Math.round(r[1] / mx * 100) + '%'; t.appendChild(i); d.appendChild(t); d.appendChild(el('b', null, String(r[1]))); g.appendChild(d); });
   }
+  function svgTrendChart(appts) {
+    var days = [];
+    for (var i = 13; i >= 0; i--) days.push(R.dayKey(Date.now() - i * 864e5));
+    var counts = days.map(function (dk) { return appts.filter(function (a) { return live(a) && R.dayKey(a.starts_at) === dk; }).length; });
+    var W = 620, H = 190, pl = 12, pr = 12, pt = 14, pb = 26, n = days.length;
+    var max = Math.max(4, Math.max.apply(null, counts));
+    var step = (W - pl - pr) / n, bw = Math.min(24, step * 0.52);
+    var ns = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(ns, 'svg');
+    s.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
+    s.setAttribute('role', 'img'); s.setAttribute('aria-label', 'الحجوزات اليومية خلال آخر 14 يوم');
+    s.style.cssText = 'width:100%;height:auto;direction:ltr';
+    function e(t, a) { var x = document.createElementNS(ns, t); Object.keys(a).forEach(function (k) { x.setAttribute(k, a[k]); }); s.appendChild(x); return x; }
+    [0, 0.5, 1].forEach(function (f) {
+      var y = pt + (H - pt - pb) * (1 - f);
+      e('line', { x1: pl, x2: W - pr, y1: y, y2: y, stroke: 'var(--line)', 'stroke-width': 1 });
+      var t = e('text', { x: W - pr, y: y - 4, 'text-anchor': 'end', 'font-size': 11, fill: 'var(--muted)' });
+      t.textContent = Math.round(max * f);
+    });
+    days.forEach(function (dk, idx) {
+      var x = pl + step * idx + step / 2, val = counts[idx];
+      var h1 = (H - pt - pb) * val / max, y1 = H - pb - h1;
+      var rect = e('rect', { x: x - bw / 2, y: y1, width: bw, height: Math.max(h1, 2), rx: 4, fill: val ? 'var(--brand)' : 'var(--line)', opacity: val ? 0.88 : 0.45 });
+      var tl = document.createElementNS(ns, 'title'); tl.textContent = dk + ': ' + val; rect.appendChild(tl);
+      if (idx % 2 === 1 || idx === n - 1) {
+        var lbl = e('text', { x: x, y: H - 7, 'text-anchor': 'middle', 'font-size': 11, fill: 'var(--muted)' });
+        lbl.textContent = dk.slice(8) + '/' + dk.slice(5, 7);
+      }
+    });
+    return s;
+  }
+  function svgDonut(botN, teamN) {
+    var tot = botN + teamN || 1;
+    var pct = Math.round((botN / tot) * 100);
+    var r = 42, circ = 2 * Math.PI * r, dash = (botN / tot) * circ;
+    var ns = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(ns, 'svg');
+    s.setAttribute('viewBox', '0 0 120 120'); s.style.cssText = 'width:116px;height:116px;flex:none';
+    function e(t, a) { var x = document.createElementNS(ns, t); Object.keys(a).forEach(function (k) { x.setAttribute(k, a[k]); }); s.appendChild(x); return x; }
+    e('circle', { cx: 60, cy: 60, r: r, fill: 'none', stroke: 'var(--surface-3)', 'stroke-width': 12 });
+    e('circle', { cx: 60, cy: 60, r: r, fill: 'none', stroke: 'var(--brand)', 'stroke-width': 12, 'stroke-dasharray': dash + ' ' + circ, 'stroke-linecap': 'round', transform: 'rotate(-90 60 60)' });
+    var tx = e('text', { x: 60, y: 65, 'text-anchor': 'middle', 'font-size': 20, 'font-weight': 700, fill: 'var(--ink)' });
+    tx.textContent = pct + '%';
+    return s;
+  }
+
   V.stats = { title: 'التقارير', render: function (box) {
     var st = R.state; box.appendChild(pageH('التقارير والإحصائيات', 'آخر 30 يوم'));
-    var holder = el('div'); box.appendChild(holder); holder.appendChild(el('p', 'muted', 'جاري التحميل…'));
+    var holder = el('div'); box.appendChild(holder); holder.appendChild(skelCards(4));
     var since = new Date(Date.now() - 30 * 864e5).toISOString();
     Promise.all([
-      R.sb.from('appointments').select('service,starts_at,status,source').eq('clinic_id', st.clinicId).gte('starts_at', since).limit(2000),
+      R.sb.from('appointments').select('service,doctor,starts_at,status,source').eq('clinic_id', st.clinicId).gte('starts_at', since).limit(2000),
       R.sb.from('conversations').select('needs_attention,human_takeover,created_at').eq('clinic_id', st.clinicId).gte('created_at', since).limit(2000)
     ]).then(function (res) {
       if (!R.$('view') || !R.$('view').contains(holder)) return; R.clear(holder);
       var ap = res[0].data || [], cv = res[1].data || [];
-      var ok = ap.filter(live), canc = ap.length - ok.length, bot = cv.length ? Math.round(cv.filter(function (c) { return !c.needs_attention && !c.human_takeover; }).length / cv.length * 100) : 0;
-      var stats = el('div', 'stats'); holder.appendChild(stats);
-      [[ok.length, 'حجوزات'], [canc, 'ملغية'], [cv.length, 'محادثات جديدة'], [bot + '%', 'بوت لوحده']].forEach(function (x) { var d = el('div'); d.appendChild(el('b', null, String(x[0]))); d.appendChild(el('span', null, x[1])); stats.appendChild(d); });
-      stats.style.gridTemplateColumns = 'repeat(auto-fit,minmax(110px,1fr))';
-      var cols = el('div', 'cols'); cols.style.marginTop = '16px'; holder.appendChild(cols);
+      var ok = ap.filter(live), canc = ap.length - ok.length;
+      var botHandled = cv.filter(function (c) { return !c.needs_attention && !c.human_takeover; }).length;
+      var bot = cv.length ? Math.round(botHandled / cv.length * 100) : 0;
+
+      var kpis = el('div', 'kpi-grid stagger'); holder.appendChild(kpis);
+      kpis.appendChild(kpiCard(ok.length, 'حجوزات', 'مواعيد مؤكدة آخر 30 يوم', 'cal'));
+      kpis.appendChild(kpiCard(canc, 'ملغية', 'حجوزات تم إلغاؤها', 'x'));
+      kpis.appendChild(kpiCard(cv.length, 'محادثات جديدة', 'مرضى تواصلوا عبر واتساب', 'chat'));
+      kpis.appendChild(kpiCard(bot + '%', 'بوت لوحده', 'محادثات أتمّها البوت بالكامل', 'sparkles'));
+
+      var cols = el('div', 'cols'); cols.style.marginTop = '18px'; holder.appendChild(cols);
+      var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
+
+      var trp = panel('الحجوزات اليومية (آخر 14 يوم)', null, 'chart'); L.appendChild(trp);
+      var cb = el('div', 'chart-wrap'); cb.appendChild(svgTrendChart(ap)); trp.appendChild(cb);
+
       var days = {}; ok.forEach(function (a) { var w = new Date(R.dayKey(a.starts_at) + 'T12:00:00Z').getUTCDay(); days[w] = (days[w] || 0) + 1; });
       var NM = ['الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت'];
-      var dp = panel('أكتر الأيام ازدحامًا'); cols.appendChild(dp);
-      if (!ok.length) dp.appendChild(empty('مفيش بيانات كفاية لسه.')); else barRows(dp, NM.map(function (n, i) { return [n, days[i] || 0]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 7));
+      var dp = panel('أكتر الأيام ازدحامًا', null, 'cal'); L.appendChild(dp);
+      if (!ok.length) dp.appendChild(empty('مفيش بيانات كفاية لسه.', null, 'cal'));
+      else barRows(dp, NM.map(function (n, i) { return [n, days[i] || 0]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 7));
+
+      var bp = panel('كفاءة الرد الآلي', null, 'sparkles'); Rr.appendChild(bp);
+      var bb = el('div', 'panel-b'); bb.style.cssText = 'display:flex;align-items:center;gap:20px;flex-wrap:wrap';
+      bb.appendChild(svgDonut(botHandled, Math.max(0, cv.length - botHandled)));
+      var blg = el('div', 'stack');
+      blg.appendChild(el('div', null, 'بوت لوحده: ' + botHandled));
+      blg.appendChild(el('div', 'muted', 'مع الفريق / تحتاج رد: ' + Math.max(0, cv.length - botHandled)));
+      bp.appendChild(bb); bb.appendChild(blg);
+
       var sv = {}; ok.forEach(function (a) { var k = a.service || '—'; sv[k] = (sv[k] || 0) + 1; });
-      var sp = panel('أكتر الخدمات حجزًا'); cols.appendChild(sp);
+      var sp = panel('أكتر الخدمات حجزًا', null, 'chart'); Rr.appendChild(sp);
       var rows = Object.keys(sv).map(function (k) { return [k, sv[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6);
-      if (!rows.length) sp.appendChild(empty('مفيش بيانات كفاية لسه.')); else barRows(sp, rows);
-    }).catch(function () { R.clear(holder); holder.appendChild(empty('مقدرناش نحمّل البيانات')); });
+      if (!rows.length) sp.appendChild(empty('مفيش بيانات كفاية لسه.', null, 'chart')); else barRows(sp, rows);
+
+      var dc = {}; ok.forEach(function (a) { if (a.doctor) dc[a.doctor] = (dc[a.doctor] || 0) + 1; });
+      var docRows = Object.keys(dc).map(function (k) { return [k, dc[k]]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 6);
+      if (docRows.length) {
+        var docP = panel('توزيع الحجوزات على الدكاترة', null, 'doctor'); Rr.appendChild(docP);
+        barRows(docP, docRows);
+      }
+    }).catch(function () { R.clear(holder); holder.appendChild(empty('مقدرناش نحمّل البيانات', null, 'chart')); });
   } };
 
   // ================= SETTINGS =================
@@ -377,72 +992,79 @@
     r.appendChild(s); return r;
   }
   V.settings = { title: 'الإعدادات', render: function (box) {
-    var st = R.state; box.appendChild(pageH('الإعدادات'));
-    var cols = el('div', 'cols'); box.appendChild(cols); var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
+    var st = R.state; box.appendChild(pageH('الإعدادات', 'تفضيلات النظام، الفريق، والبيانات.'));
+    var cols = el('div', 'cols even'); box.appendChild(cols); var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
     if (st.role !== 'staff') {
-      var tp = panel('الفريق'); Rr.appendChild(tp); var tb = el('div', 'panel-b stack'); tp.appendChild(tb);
+      var tp = panel('الفريق', null, 'users'); Rr.appendChild(tp); var tb = el('div', 'panel-b stack'); tp.appendChild(tb);
       tb.appendChild(el('p', 'hint', 'ضيف موظفين يتابعوا المحادثات والحجوزات من غير ما يشوفوا الاشتراك أو بيانات العيادة.'));
       var tl = el('div', 'list'); tb.appendChild(tl);
       var loadT = function () {
         R.sb.rpc('list_team', { p_clinic: st.clinicId }).then(function (r) {
           R.clear(tl); (r.data || []).forEach(function (m) {
-            var it = el('div', 'item'); it.style.cursor = 'default'; var g = el('div', 'grow'); var e = el('b', null, m.role !== 'owner' && m.full_name ? m.full_name : m.email); if (!(m.role !== 'owner' && m.full_name)) e.dir = 'ltr'; g.appendChild(e); g.appendChild(el('div', 't2', m.role === 'owner' ? 'صاحب العيادة' : ['موظف', m.full_name, m.phone].filter(Boolean).join(' — '))); it.appendChild(g);
-            if (m.role !== 'owner') { var rm = el('button', 'btn ghost sm', 'إزالة'); rm.type = 'button'; rm.addEventListener('click', async function () { if (!confirm('تشيل ' + m.email + '؟')) return; await R.sb.rpc('remove_member', { p_clinic: st.clinicId, p_user: m.user_id }); loadT(); }); it.appendChild(rm); }
+            var it = el('div', 'item'); it.appendChild(avatar(m.full_name || m.email, 'sm'));
+            var g = el('div', 'grow'); var e = el('b', null, m.role !== 'owner' && m.full_name ? m.full_name : m.email); if (!(m.role !== 'owner' && m.full_name)) e.dir = 'ltr'; g.appendChild(e); g.appendChild(el('div', 't2', m.role === 'owner' ? 'صاحب العيادة' : ['موظف', m.full_name, m.phone].filter(Boolean).join(' — '))); it.appendChild(g);
+            if (m.role !== 'owner') { var rm = el('button', 'btn danger xs', 'إزالة'); rm.type = 'button'; rm.addEventListener('click', async function () { if (!confirm('تشيل ' + m.email + '؟')) return; await R.sb.rpc('remove_member', { p_clinic: st.clinicId, p_user: m.user_id }); loadT(); }); it.appendChild(rm); }
             tl.appendChild(it);
           });
         });
       };
       loadT();
-      var inv = el('button', 'btn', 'دعوة موظف'); inv.type = 'button'; tb.appendChild(inv); var invOut = el('p', 'hint'); tb.appendChild(invOut);
+      var inv = el('button', 'btn', 'دعوة موظف'); inv.type = 'button'; tb.appendChild(inv); var invOut = el('div', 'stack'); tb.appendChild(invOut);
       inv.addEventListener('click', async function () {
         var r = await R.sb.rpc('create_invite', { p_clinic: st.clinicId });
         if (r.error) { R.toast(/pro only/.test(r.error.message || '') ? 'حسابات الموظفين متاحة في اشتراك المتقدمة.' : R.err(r.error)); return; }
-        R.clear(invOut); invOut.appendChild(document.createTextNode('الكود (صالح 7 أيام ولمرة واحدة): ')); var cd = el('code', null, r.data); invOut.appendChild(cd);
-        invOut.appendChild(document.createTextNode(' — الموظف يعمل حساب جديد من رابط التطبيق، وبعدين يدوس "عندي كود دعوة".'));
+        R.clear(invOut);
+        var cr = el('div', 'copyrow'); cr.appendChild(el('code', null, r.data));
+        var cp = el('button', 'btn ghost sm', 'نسخ'); cp.type = 'button';
+        cp.addEventListener('click', function () { navigator.clipboard && navigator.clipboard.writeText(r.data).then(function () { R.toast('اتنسخ.'); }); });
+        cr.appendChild(cp); invOut.appendChild(cr);
+        invOut.appendChild(el('p', 'hint', 'الكود صالح 7 أيام ولمرة واحدة — الموظف يعمل حساب جديد من رابط التطبيق، وبعدين يدوس "عندي كود دعوة".'));
       });
     }
     if (st.role !== 'staff' && st.clinic && st.clinic.referral_code) {
-      var rp = panel('ادعُ عيادة واحصل على خصم 15%'); Rr.appendChild(rp); var rb2 = el('div', 'panel-b stack'); rp.appendChild(rb2);
+      var rp = panel('ادعُ عيادة واحصل على خصم 15%', null, 'sparkles'); Rr.appendChild(rp); var rb2 = el('div', 'panel-b stack'); rp.appendChild(rb2);
       rb2.appendChild(el('p', 'hint', 'ابعت الرابط لأي عيادة. لما تشترك، بتاخد خصم 15% على دفعتك الجاية (لحد 45%).'));
       var link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'index.html?ref=' + st.clinic.referral_code;
       var lr = el('div', 'copyrow'); var lc = el('code', null, link); lc.dir = 'ltr'; lc.style.overflowWrap = 'anywhere'; lr.appendChild(lc);
       var lb = el('button', 'btn ghost sm', 'نسخ'); lb.type = 'button'; lb.addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { R.toast('اتنسخ.'); }, function () { R.toast('انسخه يدوي.'); }); }); lr.appendChild(lb); rb2.appendChild(lr);
-      var rs = el('p', 'muted'); rb2.appendChild(rs);
+      var rs = el('p', 'muted small'); rb2.appendChild(rs);
       R.sb.rpc('referral_stats', { p_clinic: st.clinicId }).then(function (r) { if (r.data) rs.textContent = r.data.signed_up + ' عيادة سجّلت من رابطك، و' + r.data.rewarded + ' اشتركت.' + (st.clinic.referral_discount_pct ? ' خصمك الحالي ' + st.clinic.referral_discount_pct + '%.' : ''); });
     }
     if (st.role !== 'staff') {
-      var qp = panel('ردود جاهزة'); L.appendChild(qp); var qb = el('div', 'panel-b stack'); qp.appendChild(qb);
+      var qp = panel('ردود جاهزة', null, 'chat'); L.appendChild(qp); var qb = el('div', 'panel-b stack'); qp.appendChild(qb);
       qb.appendChild(el('p', 'hint', 'جمل بتتكرر (العنوان، مواعيد الكشف…). بتظهر فوق خانة الرد في المحادثات وتدوس عليها بتتكتب.'));
       var ql = el('div', 'list'); qb.appendChild(ql);
       var loadQ = function () { R.sb.from('canned_replies').select('id,text').eq('clinic_id', st.clinicId).order('id').then(function (r) {
-        R.clear(ql); (Array.isArray(r.data) ? r.data : []).forEach(function (q) { var it = el('div', 'item'); it.style.cursor = 'default'; it.appendChild(el('div', 'grow', q.text)); var x = el('button', 'btn ghost sm', 'حذف'); x.type = 'button'; x.addEventListener('click', async function () { await R.sb.from('canned_replies').delete().eq('id', q.id); loadQ(); }); it.appendChild(x); ql.appendChild(it); });
+        R.clear(ql); (Array.isArray(r.data) ? r.data : []).forEach(function (q) { var it = el('div', 'item'); it.appendChild(el('div', 'grow', q.text)); var x = el('button', 'btn danger xs', 'حذف'); x.type = 'button'; x.addEventListener('click', async function () { await R.sb.from('canned_replies').delete().eq('id', q.id); loadQ(); }); it.appendChild(x); ql.appendChild(it); });
       }); };
       loadQ();
       var qi = el('textarea'); qi.rows = 2; qi.maxLength = 500; qi.placeholder = 'مثلاً: العيادة مفتوحة من 4 العصر لـ10 بالليل كل يوم ماعدا الجمعة.'; qb.appendChild(qi);
       var qa = el('button', 'btn', 'ضيف رد'); qa.type = 'button'; qb.appendChild(qa);
       qa.addEventListener('click', async function () { var t = qi.value.trim(); if (!t) return; qa.disabled = true; var r = await R.sb.from('canned_replies').insert({ clinic_id: st.clinicId, text: t }); qa.disabled = false; if (r.error) { R.toast(R.err(r.error)); return; } qi.value = ''; loadQ(); });
     }
-    var ap = panel('المظهر'); L.appendChild(ap);
+    var ap = panel('المظهر واللغة', null, 'gear'); L.appendChild(ap);
     var curT = 'auto'; try { curT = localStorage.getItem('radd_theme') || 'auto'; } catch (e) {}
     ap.appendChild(segGroup('الثيم', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'داكن']], curT, function (t) {
       try { if (t === 'auto') localStorage.removeItem('radd_theme'); else localStorage.setItem('radd_theme', t); } catch (e) {}
       if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
     }));
     ap.appendChild(segGroup('اللغة', [['ar', 'العربية'], ['en', 'English']], R.lang, function (l) { if (l !== R.lang) R.setLang(l); }));
-    var dp = panel('بياناتك'); L.appendChild(dp);
+
+    var dp = panel('بياناتك', null, 'download'); L.appendChild(dp);
     [['تصدير الحجوزات', async function () { var r = await R.sb.from('appointments').select('patient_name,patient_phone,service,doctor,starts_at,status,source,created_at').eq('clinic_id', st.clinicId).order('starts_at', { ascending: false }).limit(5000); if (r.error) throw r.error; dl('appointments', r.data, [['patient_name', 'name'], ['patient_phone', 'phone'], ['service', 'service'], ['doctor', 'doctor'], ['starts_at', 'starts_at'], ['status', 'status'], ['source', 'source'], ['created_at', 'created_at']]); }],
       ['تصدير المرضى', async function () { var r = await R.sb.from('conversations').select('patient_name,phone,last_message_at,created_at').eq('clinic_id', st.clinicId).limit(5000); if (r.error) throw r.error; dl('patients', r.data, [['patient_name', 'name'], ['phone', 'phone'], ['last_message_at', 'last_message_at'], ['created_at', 'created_at']]); }]].forEach(function (x) {
-      var r = el('div', 'set-row'); r.appendChild(el('span', null, x[0])); var b = el('button', 'btn ghost sm', 'CSV'); b.type = 'button'; b.addEventListener('click', async function () { b.disabled = true; try { await x[1](); } catch (e) { R.toast(R.err(e)); } b.disabled = false; }); r.appendChild(b); dp.appendChild(r);
+      var r = el('div', 'set-row'); r.appendChild(el('span', null, x[0])); var b = el('button', 'btn ghost sm', 'CSV'); b.type = 'button'; b.appendChild(R.icon('download')); b.addEventListener('click', async function () { b.disabled = true; try { await x[1](); } catch (e) { R.toast(R.err(e)); } b.disabled = false; }); r.appendChild(b); dp.appendChild(r);
     });
-    var lg = panel('قانوني'); L.appendChild(lg);
+    var lg = panel('قانوني', null, 'shield'); L.appendChild(lg);
     [['الشروط', 'terms.html'], ['الخصوصية', 'privacy.html']].forEach(function (x) { var r = el('div', 'set-row'); r.appendChild(el('span', null, x[0])); var a = el('a', 'btn ghost sm', x[0]); a.href = x[1]; a.target = '_blank'; a.rel = 'noopener'; r.appendChild(a); lg.appendChild(r); });
-    var ac = panel('الحساب'); Rr.appendChild(ac); var body = el('div', 'panel-b stack'); ac.appendChild(body);
-    var em = el('p', 'muted'); em.dir = 'ltr'; em.style.textAlign = 'start'; em.textContent = '…'; body.appendChild(em);
+
+    var ac = panel('الحساب', null, 'user'); Rr.appendChild(ac); var body = el('div', 'panel-b stack'); ac.appendChild(body);
+    var em = el('p', 'muted ltr'); em.style.textAlign = 'start'; em.textContent = '…'; body.appendChild(em);
     R.sb.auth.getUser().then(function (u) { if (u.data && u.data.user) em.textContent = u.data.user.email; });
     var f = el('form'); body.appendChild(f); var pw = el('input'); pw.type = 'password'; pw.id = 'npw2'; pw.minLength = 8; pw.autocomplete = 'new-password'; pw.dir = 'ltr'; pw.required = true;
     var fd = el('div', 'field'), lb = el('label', null, 'كلمة السر الجديدة'); lb.htmlFor = 'npw2'; fd.appendChild(lb); fd.appendChild(pw); fd.appendChild(el('p', 'hint', '8 حروف على الأقل.')); f.appendChild(fd);
     var sb = el('button', 'btn', 'حفظ كلمة السر'); sb.type = 'submit'; f.appendChild(sb); var ms = el('p', 'msg'); f.appendChild(ms);
     f.addEventListener('submit', async function (e) { e.preventDefault(); sb.disabled = true; var r = await R.sb.auth.updateUser({ password: pw.value }); if (r.error) { R.setMsg(ms, R.err(r.error), 'err'); sb.disabled = false; return; } pw.value = ''; R.setMsg(ms, 'اتغيرت كلمة السر.', 'ok'); sb.disabled = false; });
-    var lo = el('button', 'btn ghost', 'خروج'); lo.type = 'button'; lo.addEventListener('click', R.logout); body.appendChild(lo);
+    var lo = el('button', 'btn danger', 'خروج'); lo.type = 'button'; lo.addEventListener('click', R.logout); body.appendChild(lo);
   } };
 })();

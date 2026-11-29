@@ -29,22 +29,29 @@
     var root = R.clear(R.$('root'));
     var wiz = el('div', 'wiz'); root.appendChild(wiz);
     var top = el('div', 'wiz-top'); wiz.appendChild(top);
-    top.appendChild(el('span', 'logo', 'رَدّ'));
-    var out = el('button', 'link', edit ? 'إلغاء' : 'خروج'); out.type = 'button';
+    top.appendChild(R.logo('رَدّ'));
+    var out = el('button', 'btn ghost sm', edit ? 'إلغاء' : 'خروج'); out.type = 'button';
     out.addEventListener('click', function () { if (edit) { R.startApp(); location.hash = '#/clinic'; } else R.logout(); });
     top.appendChild(out);
+
     if (!edit && !st.clinic && st.mode !== 'new') {
-      var ch = el('div'); wiz.appendChild(ch);
+      var ch = el('div', 'anim-in'); wiz.appendChild(ch);
       var mode = st.mode === 'join' ? 'join' : 'choose';
       if (mode === 'choose') {
         ch.appendChild(el('h1', null, 'أهلاً بيك في رَدّ')); ch.appendChild(el('p', 'sub', 'اختار اللي ينطبق عليك:'));
-        function card(t, d, primary, fn) { var b2 = el('button', 'choice' + (primary ? ' primary' : '')); b2.type = 'button'; b2.appendChild(el('b', null, t)); b2.appendChild(el('span', null, d)); b2.addEventListener('click', fn); ch.appendChild(b2); }
-        card('سجّل عيادتك', 'بتجهّز البوت في حوالي 5 دقايق وبعدها تختار اشتراكك.', true, function () { st.mode = 'new'; R.showSetup(false); });
-        card('انضم لعيادة موجودة', 'معاك كود دعوة من صاحب العيادة.', false, function () { st.mode = 'join'; R.showSetup(false); });
+        function card(t, desc, primary, ic, fn) {
+          var b2 = el('button', 'choice' + (primary ? ' primary' : '')); b2.type = 'button';
+          var icBox = el('span', 'choice-ic'); icBox.appendChild(R.icon(ic)); b2.appendChild(icBox);
+          var txt = el('div'); txt.appendChild(el('b', null, t)); txt.appendChild(el('span', null, desc)); b2.appendChild(txt);
+          b2.addEventListener('click', fn); ch.appendChild(b2);
+        }
+        card('سجّل عيادتك', 'بتجهّز البوت في حوالي 5 دقايق وبعدها تختار اشتراكك.', true, 'clinic', function () { st.mode = 'new'; R.showSetup(false); });
+        card('انضم لعيادة موجودة', 'معاك كود دعوة من صاحب العيادة.', false, 'users', function () { st.mode = 'join'; R.showSetup(false); });
         return;
       }
       ch.appendChild(el('h1', null, 'الانضمام لعيادة')); ch.appendChild(el('p', 'sub', 'اكتب بياناتك والكود اللي صاحب العيادة بعته لك.'));
-      var fm = el('div', 'stack'); ch.appendChild(fm);
+      var pnl = el('section', 'panel'); ch.appendChild(pnl);
+      var fm = el('div', 'panel-b stack'); pnl.appendChild(fm);
       function fld(l, i) { var w = el('div', 'field'); var lb = el('label', null, l); lb.htmlFor = i.id; w.appendChild(lb); w.appendChild(i); fm.appendChild(w); }
       var jn = el('input'); jn.id = 'jn'; jn.maxLength = 80; jn.autocomplete = 'name'; fld('اسمك', jn);
       var jp = el('input'); jp.id = 'jp'; jp.type = 'tel'; jp.dir = 'ltr'; jp.maxLength = 20; jp.autocomplete = 'tel'; jp.placeholder = '01xxxxxxxxx'; fld('رقم موبايلك (اختياري)', jp);
@@ -62,6 +69,7 @@
       });
       return;
     }
+
     var steps = el('ol', 'steps'); wiz.appendChild(steps);
     var body = el('div'); wiz.appendChild(body);
 
@@ -69,6 +77,9 @@
       R.clear(steps);
       STEPS.forEach(function (s, i) { steps.appendChild(el('li', i < step ? 'done' : i === step ? 'on' : '', s)); });
       R.clear(body);
+      body.classList.remove('anim-in');
+      void body.offsetWidth;
+      body.classList.add('anim-in');
       [s1, s2, s3, s4][step]();
       window.scrollTo(0, 0);
     }
@@ -82,28 +93,32 @@
     function s1() {
       head(edit ? 'تعديل بيانات العيادة' : 'عيادتك', 'البوت بيستخدم البيانات دي في ردوده.');
       var f = el('form'); body.appendChild(f);
+      var pnl = el('section', 'panel'); f.appendChild(pnl);
+      var pb = el('div', 'panel-b'); pnl.appendChild(pb);
       var n = I(d.name, 'text', { required: true, maxLength: 80 }), sp = I(d.specialty, 'text', { maxLength: 60, placeholder: 'مثلاً: أسنان، جلدية، أطفال' });
       var dl = el('datalist'); dl.id = 'spl'; SPEC.forEach(function (s) { var o = el('option'); o.value = s; dl.appendChild(o); }); sp.setAttribute('list', 'spl');
       var ad = I(d.address, 'text', { maxLength: 200 }), mp = I(d.maps, 'url', { placeholder: 'https://maps.google.com/…' }); mp.dir = 'ltr';
       var ph = I(d.phone, 'tel', { placeholder: '01xxxxxxxxx' }); ph.dir = 'ltr'; ph.inputMode = 'tel';
       var bt = I(d.bot, 'text', { maxLength: 30 });
-      f.appendChild(F('اسم العيادة', n)); f.appendChild(F('التخصص', sp)); f.appendChild(dl);
-      f.appendChild(F('العنوان', ad)); f.appendChild(F('رابط الموقع على الخريطة (اختياري)', mp)); f.appendChild(F('رقم العيادة', ph));
-      f.appendChild(F('اسم موظفة الاستقبال الذكية', bt, 'ده الاسم اللي المرضى هيشوفوه في الرد.'));
+      pb.appendChild(F('اسم العيادة', n)); pb.appendChild(F('التخصص', sp)); pb.appendChild(dl);
+      pb.appendChild(F('العنوان', ad)); pb.appendChild(F('رابط الموقع على الخريطة (اختياري)', mp)); pb.appendChild(F('رقم العيادة', ph));
+      pb.appendChild(F('اسم موظفة الاستقبال الذكية', bt, 'ده الاسم اللي المرضى هيشوفوه في الرد.'));
       nav(f);
       f.addEventListener('submit', function (e) { e.preventDefault(); d.name = n.value.trim(); d.specialty = sp.value.trim(); d.address = ad.value.trim(); d.maps = mp.value.trim(); d.phone = ph.value.trim(); d.bot = bt.value.trim() || 'سلمى'; step = 1; draw(); });
     }
     function s2() {
       head('مواعيد العمل', 'البوت مش هيحجز غير جوه المواعيد دي.');
       var f = el('form'); body.appendChild(f);
+      var pnl = el('section', 'panel'); f.appendChild(pnl);
+      var pb = el('div', 'panel-b'); pnl.appendChild(pb);
       var fs = el('div', 'field'); fs.appendChild(el('label', null, 'أيام العمل'));
       var cs = el('div', 'chips'); DAYS.forEach(function (x) { cs.appendChild(chip(x[1], d.days.indexOf(x[0]) > -1, function () { var i = d.days.indexOf(x[0]); if (i > -1) d.days.splice(i, 1); else d.days.push(x[0]); })); });
-      fs.appendChild(cs); f.appendChild(fs);
+      fs.appendChild(cs); pb.appendChild(fs);
       var r = el('div', 'row2'); var o = I(d.open, 'time', { required: true }), c = I(d.close, 'time', { required: true }); o.dir = c.dir = 'ltr';
-      r.appendChild(F('من', o)); r.appendChild(F('إلى', c)); f.appendChild(r);
+      r.appendChild(F('من', o)); r.appendChild(F('إلى', c)); pb.appendChild(r);
       var sl = el('select'); [15, 20, 30, 45, 60].forEach(function (m) { var op = el('option', null, m + ' دقيقة'); op.value = m; if (m === +d.slot) op.selected = true; sl.appendChild(op); });
-      f.appendChild(F('مدة الكشف الافتراضية', sl));
-      var msg = el('p', 'msg'); f.appendChild(msg);
+      pb.appendChild(F('مدة الكشف الافتراضية', sl));
+      var msg = el('p', 'msg'); pb.appendChild(msg);
       nav(f);
       f.addEventListener('submit', function (e) {
         e.preventDefault(); if (!d.days.length) { R.setMsg(msg, 'اختار يوم عمل واحد على الأقل.', 'err'); return; }
@@ -120,7 +135,9 @@
           var card = el('div', 'card-i'); list.appendChild(card);
           var n = I(x.name, 'text', { maxLength: 80 }); n.addEventListener('input', function () { x.name = n.value; });
           var s = I(x.specialty, 'text', { maxLength: 60 }); s.addEventListener('input', function () { x.specialty = s.value; });
-          card.appendChild(F('اسم الدكتور', n)); card.appendChild(F('التخصص (اختياري)', s));
+          var r = el('div', 'row2');
+          r.appendChild(F('اسم الدكتور', n)); r.appendChild(F('التخصص (اختياري)', s));
+          card.appendChild(r);
           var cs = el('div', 'chips'); DAYS.forEach(function (dd) { cs.appendChild(chip(dd[1], x.days.indexOf(dd[1]) > -1, function () { var k = x.days.indexOf(dd[1]); if (k > -1) x.days.splice(k, 1); else x.days.push(dd[1]); })); });
           var fl = el('div', 'field'); fl.appendChild(el('label', null, 'أيام الدكتور (سيبها فاضية لو كل أيام العيادة)')); fl.appendChild(cs); card.appendChild(fl);
           if (d.doctors.length > 1) { var rm = el('button', 'rm', 'حذف الدكتور'); rm.type = 'button'; rm.addEventListener('click', function () { d.doctors.splice(i, 1); paint(); }); card.appendChild(rm); }
@@ -147,8 +164,9 @@
         });
       }
       paint();
-      var add = el('button', 'btn ghost', '+ إضافة خدمة'); add.type = 'button'; add.addEventListener('click', function () { d.services.push({ name: '', price: '', dur: d.slot }); paint(); }); f.appendChild(add);
-      var imp = el('button', 'btn ghost', 'استيراد من Excel / CSV'); imp.type = 'button'; imp.style.marginInlineStart = '8px';
+      var acts = el('div'); acts.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px';
+      var add = el('button', 'btn ghost', '+ إضافة خدمة'); add.type = 'button'; add.addEventListener('click', function () { d.services.push({ name: '', price: '', dur: d.slot }); paint(); }); acts.appendChild(add);
+      var imp = el('button', 'btn ghost', 'استيراد من Excel / CSV'); imp.type = 'button';
       var fi = el('input'); fi.type = 'file'; fi.accept = '.csv,.tsv,.txt,text/csv'; fi.hidden = true; f.appendChild(fi);
       imp.addEventListener('click', function () { fi.click(); });
       fi.addEventListener('change', function () {
@@ -159,7 +177,7 @@
             var sep = l.indexOf('\t') >= 0 ? '\t' : l.indexOf(';') >= 0 ? ';' : ',';
             var p = l.split(sep).map(function (x) { return x.replace(/^"|"$/g, '').trim(); }); if (!p[0]) return;
             var pr = (p[1] || '').replace(/[٠-٩]/g, function (d2) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d2); }).replace(/[^\d.]/g, ''), du = (p[2] || '').replace(/[٠-٩]/g, function (d2) { return '٠١٢٣٤٥٦٧٨٩'.indexOf(d2); }).replace(/[^\d]/g, '');
-            if (i === 0 && p.length > 1 && pr === '' && /[a-zA-Z\u0600-\u06FF]/.test(p[1])) return; // header row
+            if (i === 0 && p.length > 1 && pr === '' && /[a-zA-Z\u0600-\u06FF]/.test(p[1])) return;
             rows.push({ name: p[0].slice(0, 80), price: pr, dur: du ? +du : d.slot });
           });
           if (!rows.length) { R.toast('الملف فاضي أو شكله مش مظبوط.'); return; }
@@ -167,9 +185,11 @@
         };
         rd.readAsText(file); fi.value = '';
       });
-      f.appendChild(imp); f.appendChild(el('p', 'hint', 'الملف: عمود الاسم، وبعده السعر، وبعده المدة بالدقايق. من Excel اختار حفظ باسم ← CSV.'));
-      var ex = el('textarea'); ex.rows = 3; ex.maxLength = 800; ex.value = d.extra; ex.placeholder = 'مثلاً: بنقبل فيزا، في جراج قدام العيادة…'; ex.style.marginTop = '18px';
-      f.appendChild(F('معلومات تانية يعرفها البوت (اختياري)', ex));
+      acts.appendChild(imp); f.appendChild(acts);
+      f.appendChild(el('p', 'hint', 'الملف: عمود الاسم، وبعده السعر، وبعده المدة بالدقايق. من Excel اختار حفظ باسم ← CSV.'));
+      var ex = el('textarea'); ex.rows = 3; ex.maxLength = 800; ex.value = d.extra; ex.placeholder = 'مثلاً: بنقبل فيزا، في جراج قدام العيادة…';
+      var exp = el('section', 'panel'); exp.style.marginTop = '16px';
+      var epb = el('div', 'panel-b'); epb.appendChild(F('معلومات تانية يعرفها البوت (اختياري)', ex)); exp.appendChild(epb); f.appendChild(exp);
       var msg = el('p', 'msg'); f.appendChild(msg); nav(f, true);
       f.addEventListener('submit', async function (e) {
         e.preventDefault(); d.extra = ex.value.trim();

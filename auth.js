@@ -3,24 +3,65 @@
   var R = window.R, el = R.el;
 
   function field(label, input, hint) {
-    var f = el('div', 'field'); var l = el('label', null, label); l.htmlFor = input.id; f.appendChild(l); f.appendChild(input);
-    if (hint) f.appendChild(el('p', 'hint', hint)); return f;
+    var f = el('div', 'field');
+    var l = el('label', null, label); l.htmlFor = input.id;
+    f.appendChild(l);
+    if (input.type === 'password') {
+      var wrap = el('div', 'input-wrap');
+      if (input.dir) wrap.dir = input.dir;
+      wrap.appendChild(input);
+      var tg = el('button', 'pw-toggle');
+      tg.type = 'button';
+      tg.setAttribute('aria-label', 'إظهار كلمة السر');
+      tg.appendChild(R.icon('eye'));
+      tg.addEventListener('click', function () {
+        var show = input.type === 'password';
+        input.type = show ? 'text' : 'password';
+        R.clear(tg);
+        tg.appendChild(R.icon(show ? 'eyeOff' : 'eye'));
+        tg.setAttribute('aria-label', show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر');
+      });
+      wrap.appendChild(tg);
+      f.appendChild(wrap);
+    } else {
+      f.appendChild(input);
+    }
+    if (hint) f.appendChild(el('p', 'hint', hint));
+    return f;
   }
+
   function inp(id, type, ac) {
-    var i = el('input'); i.id = id; i.type = type; i.autocomplete = ac || 'off'; if (type === 'email' || type === 'password') i.dir = 'ltr'; return i;
+    var i = el('input');
+    i.id = id; i.type = type; i.autocomplete = ac || 'off';
+    if (type === 'email' || type === 'password') i.dir = 'ltr';
+    return i;
   }
+
   function shell(title, sub) {
     var root = R.clear(R.$('root'));
     var a = el('div', 'auth'); root.appendChild(a);
     var main = el('div', 'auth-main'); a.appendChild(main);
-    main.appendChild(el('span', 'logo', 'رَدّ'));
+    var top = el('div'); top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:24px';
+    top.appendChild(R.logo('رَدّ'));
+    var home = el('a', 'link small', 'الصفحة الرئيسية'); home.href = 'welcome.html';
+    top.appendChild(home);
+    main.appendChild(top);
     main.appendChild(el('h1', null, title));
     if (sub) main.appendChild(el('p', 'muted', sub));
+
     var brand = el('aside', 'auth-brand'); a.appendChild(brand);
-    brand.appendChild(el('span', 'logo', 'رَدّ'));
+    var bl = R.logo('رَدّ');
+    bl.style.color = '#fff';
+    brand.appendChild(bl);
     var mid = el('div'); brand.appendChild(mid);
     mid.appendChild(el('h2', null, 'العيادة قفلت. رَدّ لسه بيردّ.'));
     mid.appendChild(el('p', null, 'موظف استقبال ذكي على واتساب عيادتك. بيرد على المرضى ويحجز المواعيد على مدار الساعة.'));
+    var art = el('img', 'auth-art');
+    art.src = 'assets/clinic-hero.jpg';
+    art.alt = 'عيادة حديثة متصلة بنظام رَدّ';
+    art.loading = 'eager';
+    mid.appendChild(art);
+
     var mini = el('div', 'mini'); brand.appendChild(mini);
     mini.appendChild(el('div', 'bubble in', 'عايز أحجز كشف بكرة بعد المغرب'));
     mini.appendChild(el('div', 'bubble out', 'أهلاً بحضرتك. متاح بكرة الساعة 7:30 أو 8:00. أحجزلك أنهي ميعاد؟'));
@@ -30,14 +71,14 @@
   R.showAuth = function (mode) {
     mode = mode || 'signup';
     var main = shell(mode === 'signup' ? 'اعمل حساب لعيادتك' : 'أهلاً بيك تاني', mode === 'signup' ? 'جهّز البيانات في دقايق وبعدها اشترك والبوت يبدأ يرد.' : 'ادخل بحسابك.');
-    var seg = el('div', 'seg'); seg.style.marginBottom = '20px';
+    var seg = el('div', 'seg'); seg.style.margin = '18px 0 20px';
     [['signup', 'حساب جديد'], ['login', 'دخول']].forEach(function (m) {
       var b = el('button', null, m[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(m[0] === mode));
       b.addEventListener('click', function () { R.showAuth(m[0]); }); seg.appendChild(b);
     });
     main.appendChild(seg);
     var form = el('form'); main.appendChild(form);
-    var email = inp('email', 'email', 'email'); email.required = true;
+    var email = inp('email', 'email', 'email'); email.required = true; email.placeholder = 'clinic@example.com';
     var pw = inp('password', 'password', mode === 'signup' ? 'new-password' : 'current-password'); pw.required = true; pw.minLength = 8;
     form.appendChild(field('الإيميل', email));
     form.appendChild(field('كلمة السر', pw, mode === 'signup' ? '8 حروف على الأقل.' : null));
@@ -60,8 +101,8 @@
 
   R.showForgot = function () {
     var main = shell('نسيت كلمة السر', 'اكتب إيميلك وهنبعتلك لينك تختار منه كلمة جديدة.');
-    var form = el('form'); main.appendChild(form);
-    var email = inp('email', 'email', 'email'); email.required = true;
+    var form = el('form'); form.style.marginTop = '18px'; main.appendChild(form);
+    var email = inp('email', 'email', 'email'); email.required = true; email.placeholder = 'clinic@example.com';
     form.appendChild(field('الإيميل', email));
     var btn = el('button', 'btn block', 'ابعت اللينك'); btn.type = 'submit'; form.appendChild(btn);
     var msg = el('p', 'msg'); msg.setAttribute('role', 'status'); form.appendChild(msg);
@@ -76,7 +117,7 @@
 
   R.showRecovery = function () {
     var main = shell('اختار كلمة سر جديدة');
-    var form = el('form'); main.appendChild(form);
+    var form = el('form'); form.style.marginTop = '18px'; main.appendChild(form);
     var pw = inp('npw', 'password', 'new-password'); pw.required = true; pw.minLength = 8;
     form.appendChild(field('كلمة السر الجديدة', pw, '8 حروف على الأقل.'));
     var btn = el('button', 'btn block', 'حفظ ودخول'); btn.type = 'submit'; form.appendChild(btn);

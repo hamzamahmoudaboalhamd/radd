@@ -4,8 +4,12 @@
   var cfg = window.RADD_CONFIG;
   var sb = window.supabase.createClient(cfg.SUPABASE_URL, cfg.SUPABASE_KEY);
   var TZ = 'Africa/Cairo';
-  var R = window.R = { sb: sb, cfg: cfg, TZ: TZ, views: {}, live: ['today', 'chats', 'appts'],
-    state: { clinicId: null, clinic: null, doctors: [], services: [], convs: [], appts: [], plans: [], usage: null, liveAt: 0 } };
+  var R = window.R = {
+    sb: sb, cfg: cfg, TZ: TZ, views: {}, live: ['today', 'chats', 'appts', 'patients'],
+    tr: function (s) { return s; },
+    loc: 'ar-EG',
+    state: { clinicId: null, clinic: null, doctors: [], services: [], convs: [], appts: [], plans: [], usage: null, liveAt: 0 }
+  };
 
   R.$ = function (id) { return document.getElementById(id); };
   R.el = function (tag, cls, text) {
@@ -23,13 +27,33 @@
     clinic: 'M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16M15 10h4a1 1 0 0 1 1 1v10M2 21h20M8 8h3M8 12h3M8 16h3',
     card: 'M4 5h16a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM2 10h20',
     check: 'M5 12l5 5L20 7',
+    checkCircle: 'M22 11.08V12a10 10 0 1 1-5.93-9.14M22 4L12 14.01l-3-3',
     out: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
     users: 'M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8',
+    user: 'M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8',
     chart: 'M3 3v18h18M7 15l4-4 3 3 5-6',
     bell: 'M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0',
     back: 'M9 6l6 6-6 6',
     gear: 'M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z',
-    link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7'
+    link: 'M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7',
+    doctor: 'M4.8 2.3A.3.3 0 1 0 5 2H4a2 2 0 0 0-2 2v5a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6V4a2 2 0 0 0-2-2h-1a.2.2 0 1 0 .3.3M8 15v1a6 6 0 0 0 6 6v0a6 6 0 0 0 6-6v-4M20 10a2 2 0 1 0 0-4 2 2 0 0 0 0 4z',
+    clock: 'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM12 6v6l4 2',
+    plus: 'M12 5v14M5 12h14',
+    trash: 'M3 6h18M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6',
+    edit: 'M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7M18.5 2.5a2.1 2.1 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z',
+    copy: 'M9 9h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V11a2 2 0 0 1 2-2zM5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1',
+    search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.35-4.35',
+    refresh: 'M23 4v6h-6M1 20v-6h6M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15',
+    eye: 'M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    eyeOff: 'M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24M1 1l22 22',
+    sparkles: 'M12 3l1.8 4.2L18 9l-4.2 1.8L12 15l-1.8-4.2L6 9l4.2-1.8L12 3zM5 17l.9 2.1L8 20l-2.1.9L5 23l-.9-2.1L2 20l2.1-.9L5 17z',
+    alert: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01',
+    download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
+    x: 'M18 6L6 18M6 6l12 12',
+    phone: 'M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z',
+    mapPin: 'M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0zM12 13a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
+    shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z',
+    send: 'M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z'
   };
   R.icon = function (name) {
     var s = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
@@ -37,13 +61,54 @@
     var p = document.createElementNS('http://www.w3.org/2000/svg', 'path'); p.setAttribute('d', ICONS[name] || ''); s.appendChild(p);
     return s;
   };
+  R.logo = function (label) {
+    var w = R.el('span', 'logo');
+    w.appendChild(R.el('span', 'logo-mark', 'رد'));
+    w.appendChild(R.el('span', null, label || 'رَدّ'));
+    return w;
+  };
 
   var toastTimer;
   R.toast = function (text) {
     var t = R.$('toast');
     if (!t) { t = R.el('div', 'toast'); t.id = 'toast'; t.setAttribute('role', 'status'); document.body.appendChild(t); }
-    t.textContent = text; t.hidden = false;
+    R.clear(t);
+    t.appendChild(R.icon('checkCircle'));
+    t.appendChild(R.el('span', null, text));
+    t.hidden = false;
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.hidden = true; }, 3200);
+  };
+
+  var activeModal = null;
+  R.closeModal = function () {
+    if (!activeModal) return;
+    activeModal.remove();
+    activeModal = null;
+  };
+  R.modal = function (title, bodyNode, footerNodes) {
+    R.closeModal();
+    var bd = R.el('div', 'modal-backdrop');
+    var md = R.el('div', 'modal');
+    md.setAttribute('role', 'dialog'); md.setAttribute('aria-modal', 'true');
+    var hd = R.el('div', 'modal-h');
+    hd.appendChild(R.el('h2', null, title));
+    var cl = R.el('button', 'icon-btn'); cl.type = 'button'; cl.setAttribute('aria-label', 'إغلاق');
+    cl.appendChild(R.icon('x')); cl.addEventListener('click', R.closeModal);
+    hd.appendChild(cl); md.appendChild(hd);
+    var body = R.el('div', 'modal-b');
+    if (bodyNode) body.appendChild(bodyNode);
+    md.appendChild(body);
+    if (footerNodes && footerNodes.length) {
+      var ft = R.el('div', 'modal-f');
+      footerNodes.forEach(function (n) { ft.appendChild(n); });
+      md.appendChild(ft);
+    }
+    bd.appendChild(md);
+    bd.addEventListener('click', function (e) { if (e.target === bd) R.closeModal(); });
+    document.body.appendChild(bd);
+    activeModal = bd;
+    cl.focus();
+    return bd;
   };
 
   R.err = function (e) {
@@ -126,14 +191,18 @@
 
   // ---------- shell + router ----------
   function navOk(n) { return !(R.state.role === 'staff' && (n[0] === 'billing' || n[0] === 'clinic')); }
-  var NAV_SIDE_EXTRA = [['stats', 'التقارير', 'chart']];
-  var NAV = [['today', 'اليوم', 'home'], ['chats', 'المحادثات', 'chat'], ['appts', 'الحجوزات', 'cal'], ['clinic', 'العيادة', 'clinic'], ['billing', 'الاشتراك', 'card']];
+  var NAV = [['today', 'اليوم', 'home'], ['chats', 'المحادثات', 'chat'], ['appts', 'الحجوزات', 'cal'], ['patients', 'المرضى', 'users'], ['clinic', 'العيادة', 'clinic']];
+  var NAV_SIDE_EXTRA = [['billing', 'الاشتراك', 'card'], ['stats', 'التقارير', 'chart'], ['settings', 'الإعدادات', 'gear']];
   R.buildShell = function () {
     var root = R.clear(R.$('root'));
     var shell = R.el('div', 'shell'); root.appendChild(shell);
 
     var side = R.el('aside', 'side'); shell.appendChild(side);
-    side.appendChild(R.el('div', 'logo', 'رَدّ'));
+    var sbBrand = R.el('div', 'side-brand');
+    sbBrand.appendChild(R.logo('رَدّ'));
+    sbBrand.appendChild(R.el('span', 'side-sub', 'Beyond AI'));
+    side.appendChild(sbBrand);
+
     var nav = R.el('nav'); nav.setAttribute('aria-label', 'القائمة الرئيسية'); side.appendChild(nav);
     NAV.concat(NAV_SIDE_EXTRA).filter(navOk).forEach(function (n) {
       var a = R.el('a'); a.href = '#/' + n[0]; a.dataset.r = n[0];
@@ -141,12 +210,16 @@
       if (n[0] === 'chats') { var p = R.el('span', 'pip'); p.hidden = true; p.dataset.pip = '1'; a.appendChild(p); }
       nav.appendChild(a);
     });
+
+    var liveBox = R.el('div', 'side-live'); liveBox.id = 'side-live';
+    side.appendChild(liveBox);
+
     var foot = R.el('div', 'foot'); side.appendChild(foot);
     foot.appendChild(R.acctButton('acct'));
 
     var col = R.el('div', 'col'); shell.appendChild(col);
     var top = R.el('header', 'topbar'); col.appendChild(top);
-    top.appendChild(R.el('span', 'logo', 'رَدّ'));
+    top.appendChild(R.logo('رَدّ'));
     var tt = R.el('span', 'title'); tt.id = 'top-title'; top.appendChild(tt);
     top.appendChild(R.acctButton('acct-top'));
     var sb2 = R.el('div', 'subbar'); sb2.id = 'subbar'; sb2.hidden = true; col.appendChild(sb2);
@@ -171,7 +244,16 @@
   };
   R.updateStatus = function () {
     document.querySelectorAll('[data-status]').forEach(function (s) { s.textContent = R.statusText(); });
-    var bar = R.$('subbar'), c = R.state.clinic; if (!bar || !c) return;
+    var liveBox = R.$('side-live'), c = R.state.clinic;
+    if (liveBox && c) {
+      R.clear(liveBox);
+      var botOn = !!c.wa_phone_id && (c.status === 'active' || c.status === 'trial');
+      var dot = R.el('span', 'dot' + (botOn ? ' pulse' : ''));
+      dot.style.background = botOn ? '#5fd39a' : '#f0b44c';
+      liveBox.appendChild(dot);
+      liveBox.appendChild(R.el('span', null, botOn ? 'البوت متصل ويردّ الآن' : (!c.wa_phone_id ? 'واتساب غير مربوط' : R.statusText())));
+    }
+    var bar = R.$('subbar'); if (!bar || !c) return;
     if (c.status === 'active' && c.plan === 'starter' && !R.state.usage && !R._ul) { R._ul = 1; Promise.all([R.loadPlans(), R.loadUsage()]).then(function () { R.updateStatus(); }, function () {}); }
     var end = c.status === 'trial' ? c.trial_ends_at : c.paid_until, d = end ? Math.ceil((new Date(end) - Date.now()) / 864e5) : null, msg = null;
     var us = R.state.usage, pl = (R.state.plans || []).filter(function (p) { return p.code === c.plan; })[0];
@@ -181,14 +263,22 @@
     else if (c.status === 'past_due') msg = 'اشتراكك منتهي والبوت متوقف. جدد عشان يرجع يرد.';
     else if (d !== null && c.status === 'active' && d <= 7) msg = 'اشتراكك بينتهي ' + (d <= 0 ? 'النهاردة' : d === 1 ? 'بكرة' : 'بعد ' + d + ' أيام') + '.';
     else if (d !== null && c.status === 'trial' && d <= 3) msg = 'التجربة المجانية بتخلص ' + (d <= 0 ? 'النهاردة' : d === 1 ? 'بكرة' : 'بعد ' + d + ' أيام') + '.';
-    R.clear(bar); bar.hidden = !msg || location.hash.indexOf('#/billing') === 0; if (!msg) return;
-    bar.appendChild(R.el('span', null, msg)); var a = R.el('a', 'btn sm', c.status === 'pending' ? 'اشترك دلوقتي' : 'جدد الاشتراك'); a.href = '#/billing'; bar.appendChild(a);
+    R.clear(bar); bar.hidden = !msg || location.hash.indexOf('#/billing') === 0 || R.state.role === 'staff'; if (!msg || bar.hidden) return;
+    var txt = R.el('div', 'subbar-txt');
+    txt.appendChild(R.icon('alert'));
+    txt.appendChild(R.el('span', null, msg));
+    bar.appendChild(txt);
+    var a = R.el('a', 'btn sm', c.status === 'pending' ? 'اشترك دلوقتي' : 'جدد الاشتراك'); a.href = '#/billing'; bar.appendChild(a);
   };
   window.addEventListener('hashchange', function () { if (R.state.clinic) R.updateStatus(); });
   var openMenu = null;
   R.closeMenu = function () { if (openMenu) { openMenu.btn.setAttribute('aria-expanded', 'false'); openMenu.el.remove(); openMenu = null; } };
   R.acctButton = function (cls, cfg) {
-    var c = R.state.clinic || {}; cfg = cfg || { name: c.name, status: true, items: [['#/settings', 'الإعدادات', 'gear'], ['#/stats', 'التقارير', 'chart']] };
+    var c = R.state.clinic || {};
+    var defItems = R.state.role === 'staff'
+      ? [['#/patients', 'المرضى', 'users'], ['#/stats', 'التقارير', 'chart'], ['#/settings', 'الإعدادات', 'gear']]
+      : [['#/patients', 'المرضى', 'users'], ['#/billing', 'الاشتراك', 'card'], ['#/stats', 'التقارير', 'chart'], ['#/settings', 'الإعدادات', 'gear']];
+    cfg = cfg || { name: c.name, status: true, items: defItems };
     var b = R.el('button', cls); b.type = 'button'; b.setAttribute('aria-haspopup', 'menu'); b.setAttribute('aria-expanded', 'false'); b.setAttribute('aria-label', 'القائمة');
     b.appendChild(R.el('span', 'avatar', R.initial(cfg.name)));
     if (cls === 'acct') { var t = R.el('span', 'acct-t'); t.appendChild(R.el('b', null, cfg.name || '')); var s = R.el('small', null, cfg.status ? R.statusText() : cfg.sub); if (cfg.status) s.dataset.status = '1'; t.appendChild(s); b.appendChild(t); }
@@ -210,8 +300,8 @@
     return b;
   };
   document.addEventListener('click', function (e) { if (openMenu && !openMenu.el.contains(e.target)) R.closeMenu(); });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') R.closeMenu(); });
-  window.addEventListener('hashchange', function () { R.closeMenu(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { R.closeMenu(); R.closeModal(); } });
+  window.addEventListener('hashchange', function () { R.closeMenu(); R.closeModal(); });
 
   R.route = function () {
     var h = (location.hash || '#/today').replace(/^#\//, '').split('/');
@@ -223,12 +313,15 @@
     R.$('top-title').textContent = v.title;
     document.title = R.tr(v.title + ' — رَدّ');
     var box = R.clear(R.$('view'));
+    box.classList.remove('anim-in');
+    void box.offsetWidth;
+    box.classList.add('anim-in');
     v.render(box, R.cur.param);
     window.scrollTo(0, 0);
   };
   R.rerender = function () {
     if (!R.cur || R.live.indexOf(R.cur.name) === -1 || !R.$('view')) return;
-    var ae = document.activeElement; if (ae && /INPUT|TEXTAREA/.test(ae.tagName) && R.$('view').contains(ae) && ae.type !== 'radio') return;
+    var ae = document.activeElement; if (ae && /INPUT|TEXTAREA|SELECT/.test(ae.tagName) && R.$('view').contains(ae) && ae.type !== 'radio') return;
     var y = window.scrollY;
     var box = R.$('view'); var sc = box.querySelector('.scroll'); var sy = sc ? sc.scrollTop : 0;
     R.clear(box); R.views[R.cur.name].render(box, R.cur.param);
