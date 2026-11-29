@@ -363,11 +363,6 @@
       cm.appendChild(ta); cm.appendChild(sd);
       var sending = false; ta.addEventListener('input', function () { sd.disabled = sending || !ta.value.trim(); });
       ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!sd.disabled) cm.requestSubmit(); } });
-      var chips = el('div', 'chips-row'); chips.style.width = '100%'; chips.hidden = true; cm.insertBefore(chips, cm.firstChild);
-      R.sb.from('canned_replies').select('id,text').eq('clinic_id', st.clinicId).order('id').then(function (r) {
-        (Array.isArray(r.data) ? r.data : []).forEach(function (q) { var b = el('button', 'chip-b', q.text); b.type = 'button'; b.title = q.text; b.addEventListener('click', function () { ta.value = (ta.value ? ta.value + ' ' : '') + q.text; ta.focus(); sd.disabled = sending || !ta.value.trim(); }); chips.appendChild(b); });
-        chips.hidden = !chips.children.length;
-      });
       if (!fresh) { var wn = el('p', 'hint', 'عدّت 24 ساعة من آخر رسالة. ممكن الإرسال يفشل. استخدم زرار واتساب فوق لو حصل كده.'); wn.style.width = '100%'; cm.appendChild(wn); }
       cm.addEventListener('submit', async function (e) {
         e.preventDefault(); var t = ta.value.trim(); if (!t || sending) return; sending = true; sd.disabled = true;
@@ -802,7 +797,7 @@
     function x(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (ch) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch]; }); }
     var no = 'RD-' + String(p.id).padStart(5, '0'), dt = R.dateLong(p.confirmed_at || p.created_at);
     var rows = [['رقم الإيصال', no], ['التاريخ', dt], ['العيادة', c.name], ['الخدمة', 'اشتراك رَدّ — ' + (p.months === 12 ? 'سنة' : p.months + (p.months === 1 ? ' شهر' : ' شهور'))], ['طريقة الدفع', 'إنستاباي'], ['المرجع', p.reference || '—']];
-    w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>' + no + '</title><style>body{font-family:system-ui,Tahoma,sans-serif;max-width:560px;margin:32px auto;padding:0 20px;color:#0b1f1c}h1{font-size:26px;margin:0;color:#0f766e}small{color:#5b6b67}table{width:100%;border-collapse:collapse;margin:24px 0}td{padding:10px 0;border-bottom:1px solid #dbe4e1}td:first-child{color:#5b6b67;width:38%}.t{font-size:22px;font-weight:700;display:flex;justify-content:space-between;padding:14px 0}button{margin-top:20px;padding:10px 18px;font:inherit}@media print{button{display:none}}</style><h1>رَدّ</h1><small>إيصال دفع — من Beyond AI</small><table>' +
+    w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>' + no + '</title><style>body{font-family:system-ui,Tahoma,sans-serif;max-width:560px;margin:32px auto;padding:0 20px;color:#0b1f1c}h1{font-size:26px;margin:0;color:#0f766e}small{color:#5b6b67}table{width:100%;border-collapse:collapse;margin:24px 0}td{padding:10px 0;border-bottom:1px solid #dbe4e1}td:first-child{color:#5b6b67;width:38%}.t{font-size:22px;font-weight:700;display:flex;justify-content:space-between;padding:14px 0}button{margin-top:20px;padding:10px 18px;font:inherit}@media print{button{display:none}}</style><h1>رَدّ</h1><small>إيصال دفع</small><table>' +
       rows.map(function (r) { return '<tr><td>' + x(r[0]) + '</td><td>' + x(r[1]) + '</td></tr>'; }).join('') + '</table><div class="t"><span>المبلغ المدفوع</span><span>' + x(p.amount_egp) + ' جنيه</span></div><button onclick="print()">طباعة / حفظ PDF</button></html>');
     w.document.close();
   }
@@ -1030,18 +1025,6 @@
       var rs = el('p', 'muted small'); rb2.appendChild(rs);
       R.sb.rpc('referral_stats', { p_clinic: st.clinicId }).then(function (r) { if (r.data) rs.textContent = r.data.signed_up + ' عيادة سجّلت من رابطك، و' + r.data.rewarded + ' اشتركت.' + (st.clinic.referral_discount_pct ? ' خصمك الحالي ' + st.clinic.referral_discount_pct + '%.' : ''); });
     }
-    if (st.role !== 'staff') {
-      var qp = panel('ردود جاهزة', null, 'chat'); L.appendChild(qp); var qb = el('div', 'panel-b stack'); qp.appendChild(qb);
-      qb.appendChild(el('p', 'hint', 'جمل بتتكرر (العنوان، مواعيد الكشف…). بتظهر فوق خانة الرد في المحادثات وتدوس عليها بتتكتب.'));
-      var ql = el('div', 'list'); qb.appendChild(ql);
-      var loadQ = function () { R.sb.from('canned_replies').select('id,text').eq('clinic_id', st.clinicId).order('id').then(function (r) {
-        R.clear(ql); (Array.isArray(r.data) ? r.data : []).forEach(function (q) { var it = el('div', 'item'); it.appendChild(el('div', 'grow', q.text)); var x = el('button', 'btn danger xs', 'حذف'); x.type = 'button'; x.addEventListener('click', async function () { await R.sb.from('canned_replies').delete().eq('id', q.id); loadQ(); }); it.appendChild(x); ql.appendChild(it); });
-      }); };
-      loadQ();
-      var qi = el('textarea'); qi.rows = 2; qi.maxLength = 500; qi.placeholder = 'مثلاً: العيادة مفتوحة من 4 العصر لـ10 بالليل كل يوم ماعدا الجمعة.'; qb.appendChild(qi);
-      var qa = el('button', 'btn', 'ضيف رد'); qa.type = 'button'; qb.appendChild(qa);
-      qa.addEventListener('click', async function () { var t = qi.value.trim(); if (!t) return; qa.disabled = true; var r = await R.sb.from('canned_replies').insert({ clinic_id: st.clinicId, text: t }); qa.disabled = false; if (r.error) { R.toast(R.err(r.error)); return; } qi.value = ''; loadQ(); });
-    }
     var ap = panel('المظهر واللغة', null, 'gear'); L.appendChild(ap);
     var curT = 'auto'; try { curT = localStorage.getItem('radd_theme') || 'auto'; } catch (e) {}
     ap.appendChild(segGroup('الثيم', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'داكن']], curT, function (t) {
@@ -1056,7 +1039,7 @@
       var r = el('div', 'set-row'); r.appendChild(el('span', null, x[0])); var b = el('button', 'btn ghost sm', 'CSV'); b.type = 'button'; b.appendChild(R.icon('download')); b.addEventListener('click', async function () { b.disabled = true; try { await x[1](); } catch (e) { R.toast(R.err(e)); } b.disabled = false; }); r.appendChild(b); dp.appendChild(r);
     });
     var lg = panel('قانوني', null, 'shield'); L.appendChild(lg);
-    [['الشروط', 'terms.html'], ['الخصوصية', 'privacy.html']].forEach(function (x) { var r = el('div', 'set-row'); r.appendChild(el('span', null, x[0])); var a = el('a', 'btn ghost sm', x[0]); a.href = x[1]; a.target = '_blank'; a.rel = 'noopener'; r.appendChild(a); lg.appendChild(r); });
+    [['الشروط', 'terms.html'], ['الخصوصية', 'privacy.html'], ['حذف البيانات', 'data-deletion.html']].forEach(function (x) { var r = el('div', 'set-row'); r.appendChild(el('span', null, x[0])); var a = el('a', 'btn ghost sm', x[0]); a.href = x[1]; a.target = '_blank'; a.rel = 'noopener'; r.appendChild(a); lg.appendChild(r); });
 
     var ac = panel('الحساب', null, 'user'); Rr.appendChild(ac); var body = el('div', 'panel-b stack'); ac.appendChild(body);
     var em = el('p', 'muted ltr'); em.style.textAlign = 'start'; em.textContent = '…'; body.appendChild(em);
@@ -1066,5 +1049,28 @@
     var sb = el('button', 'btn', 'حفظ كلمة السر'); sb.type = 'submit'; f.appendChild(sb); var ms = el('p', 'msg'); f.appendChild(ms);
     f.addEventListener('submit', async function (e) { e.preventDefault(); sb.disabled = true; var r = await R.sb.auth.updateUser({ password: pw.value }); if (r.error) { R.setMsg(ms, R.err(r.error), 'err'); sb.disabled = false; return; } pw.value = ''; R.setMsg(ms, 'اتغيرت كلمة السر.', 'ok'); sb.disabled = false; });
     var lo = el('button', 'btn danger', 'خروج'); lo.type = 'button'; lo.addEventListener('click', R.logout); body.appendChild(lo);
+
+    if (st.role !== 'staff') {
+      var dz = panel('حذف الحساب', null, 'trash'); Rr.appendChild(dz); var db = el('div', 'panel-b stack'); dz.appendChild(db);
+      db.appendChild(el('p', 'muted', 'بيمسح عيادتك وكل بياناتها نهائيًا: الحجوزات والمحادثات والمرضى والدكاترة والخدمات وحسابات الموظفين. مينفعش نرجعها بعد كده.'));
+      var dbtn = el('button', 'btn danger', 'حذف حسابي وبياناتي'); dbtn.type = 'button'; db.appendChild(dbtn);
+      dbtn.addEventListener('click', function () {
+        var bd = el('div', 'stack');
+        bd.appendChild(el('p', null, 'هتتمسح عيادتك وكل بياناتها نهائيًا. لو متأكد اكتب كلمة «حذف» عشان تكمّل.'));
+        var ci = el('input'); ci.type = 'text'; ci.id = 'delc'; ci.autocomplete = 'off'; ci.placeholder = 'حذف'; bd.appendChild(ci);
+        var cm = el('p', 'msg'); bd.appendChild(cm);
+        var no = el('button', 'btn ghost', 'إلغاء'); no.type = 'button'; no.addEventListener('click', R.closeModal);
+        var yes = el('button', 'btn danger', 'تأكيد الحذف'); yes.type = 'button'; yes.disabled = true;
+        ci.addEventListener('input', function () { yes.disabled = ci.value.trim() !== 'حذف'; });
+        yes.addEventListener('click', async function () {
+          yes.disabled = true; no.disabled = true; R.setMsg(cm, 'بنحذف…');
+          var r = await R.sb.rpc('delete_my_account');
+          if (r.error) { R.setMsg(cm, 'مقدرناش نحذف الحساب. جرب تاني أو كلمنا على واتساب.', 'err'); no.disabled = false; ci.dispatchEvent(new Event('input')); return; }
+          try { await R.sb.auth.signOut(); } catch (e) {}
+          location.hash = ''; location.reload();
+        });
+        R.modal('تأكيد حذف الحساب', bd, [no, yes]); ci.focus();
+      });
+    }
   } };
 })();

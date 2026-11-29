@@ -1200,6 +1200,8 @@ html[dir="ltr"] .bar-row i { transform-origin: left; }
   margin: 0 auto;
   animation: fadeUp 0.35s var(--ease) both;
 }
+/* Re-trigger entrance animation when switching auth tabs */
+.auth-main.anim-fresh { animation: fadeUp 0.28s var(--ease) both; }
 .auth-main .logo { margin-bottom: 24px; }
 .auth-main h1 { font-size: 27px; line-height: 1.3; font-weight: 800; margin-bottom: 6px; }
 @media (min-width: 900px) {

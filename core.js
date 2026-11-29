@@ -200,7 +200,6 @@
     var side = R.el('aside', 'side'); shell.appendChild(side);
     var sbBrand = R.el('div', 'side-brand');
     sbBrand.appendChild(R.logo('رَدّ'));
-    sbBrand.appendChild(R.el('span', 'side-sub', 'Beyond AI'));
     side.appendChild(sbBrand);
 
     var nav = R.el('nav'); nav.setAttribute('aria-label', 'القائمة الرئيسية'); side.appendChild(nav);

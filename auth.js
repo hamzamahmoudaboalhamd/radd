@@ -37,18 +37,7 @@
     return i;
   }
 
-  function shell(title, sub) {
-    var root = R.clear(R.$('root'));
-    var a = el('div', 'auth'); root.appendChild(a);
-    var main = el('div', 'auth-main'); a.appendChild(main);
-    var top = el('div'); top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:24px';
-    top.appendChild(R.logo('رَدّ'));
-    var home = el('a', 'link small', 'الصفحة الرئيسية'); home.href = 'welcome.html';
-    top.appendChild(home);
-    main.appendChild(top);
-    main.appendChild(el('h1', null, title));
-    if (sub) main.appendChild(el('p', 'muted', sub));
-
+  function buildBrand(a) {
     var brand = el('aside', 'auth-brand'); a.appendChild(brand);
     var bl = R.logo('رَدّ');
     bl.style.color = '#fff';
@@ -61,10 +50,36 @@
     art.alt = 'عيادة حديثة متصلة بنظام رَدّ';
     art.loading = 'eager';
     mid.appendChild(art);
-
     var mini = el('div', 'mini'); brand.appendChild(mini);
     mini.appendChild(el('div', 'bubble in', 'عايز أحجز كشف بكرة بعد المغرب'));
     mini.appendChild(el('div', 'bubble out', 'أهلاً بحضرتك. متاح بكرة الساعة 7:30 أو 8:00. أحجزلك أنهي ميعاد؟'));
+  }
+
+  function shell(title, sub) {
+    var root = R.$('root');
+    // Reuse the .auth wrapper if it already exists so the brand aside is never torn down
+    var a = root.querySelector('.auth');
+    var main;
+    if (!a) {
+      R.clear(root);
+      a = el('div', 'auth'); root.appendChild(a);
+      main = el('div', 'auth-main'); a.appendChild(main);
+      buildBrand(a);
+    } else {
+      main = a.querySelector('.auth-main');
+      R.clear(main);
+      // Re-trigger entrance animation
+      main.classList.remove('anim-fresh');
+      void main.offsetWidth; // reflow
+      main.classList.add('anim-fresh');
+    }
+    var top = el('div'); top.style.cssText = 'display:flex;align-items:center;justify-content:space-between;margin-bottom:24px';
+    top.appendChild(R.logo('رَدّ'));
+    var home = el('a', 'link small', 'الصفحة الرئيسية'); home.href = (R.cfg && R.cfg.LANDING_URL) || 'welcome.html';
+    top.appendChild(home);
+    main.appendChild(top);
+    main.appendChild(el('h1', null, title));
+    if (sub) main.appendChild(el('p', 'muted', sub));
     return main;
   }
 
