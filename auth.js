@@ -68,6 +68,8 @@
     } else {
       main = a.querySelector('.auth-main');
       R.clear(main);
+      main.removeAttribute('style'); // drop the centered loading-skeleton styles from index.html
+      if (!a.querySelector('.auth-brand')) buildBrand(a);
       // Re-trigger entrance animation
       main.classList.remove('anim-fresh');
       void main.offsetWidth; // reflow
@@ -126,7 +128,7 @@
       e.preventDefault(); btn.disabled = true;
       var r = await R.sb.auth.resetPasswordForEmail(email.value.trim(), { redirectTo: location.origin + location.pathname });
       if (r.error) { R.setMsg(msg, R.err(r.error), 'err'); btn.disabled = false; return; }
-      R.setMsg(msg, 'لو الإيميل مسجل عندنا هيوصلك لينك خلال دقيقة.', 'ok');
+      R.setMsg(msg, 'لو الإيميل ده مسجل عندنا، بعتنالك لينك إعادة تعيين كلمة السر على الإيميل (' + email.value.trim() + '). افتح صندوق الإيميل واضغط اللينك خلال دقيقة، وراجع الـSpam لو ما لقيتوش.', 'ok');
     });
   };
 
