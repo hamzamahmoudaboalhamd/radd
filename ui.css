@@ -1408,3 +1408,16 @@ html[dir="ltr"] .bar-row i { transform-origin: left; }
 .item b, .item .t1 b, .panel-b p, .set-row span { overflow-wrap: anywhere; word-break: break-word; }
 .item .grow b { display: block; }
 .panel-b .btn { max-width: 100%; }
+
+/* WhatsApp guide */
+.wag{display:grid;gap:14px}
+.wag-card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r-m);padding:14px;display:grid;gap:10px}
+.wag-card h4{margin:0;font-size:16px}
+.wag-card p{margin:0;line-height:1.7}
+.wag-head{display:flex;align-items:center;gap:10px}
+.wag-head b{flex:none;width:28px;height:28px;border-radius:50%;background:var(--brand);color:#fff;display:grid;place-items:center;font-size:14px}
+.wag-fig{border-radius:10px;overflow:hidden;direction:ltr}
+.wag-fig svg{display:block;width:100%;height:auto}
+.wag-tools{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.wag-tools code{background:var(--surface-2);padding:6px 10px;border-radius:8px;font-size:14px;user-select:all}
+.wag-form{border-color:var(--brand)}

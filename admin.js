@@ -252,6 +252,8 @@
       var wr = [pid, btn(c.wa_phone_id ? 'حدّث' : 'اربط', function () { if (!pid.value.trim()) throw new Error('اكتب Phone number ID'); return rpc('admin_link_wa', { p_clinic: id, p_phone_id: pid.value.trim() }); }, 'btn', 'اتربط.')];
       if (c.wa_phone_id) wr.push(btn('فك الربط', function () { if (!confirm('فك ربط واتساب؟')) throw new Error('cancel'); return rpc('admin_link_wa', { p_clinic: id, p_phone_id: '' }); }, 'danger'));
       row('ربط واتساب', wr);
+      var wid = el('input'); wid.dir = 'ltr'; wid.placeholder = 'WABA ID'; wid.value = c.wa_waba_id || ''; wid.style.maxWidth = '240px';
+      row('ربط تلقائي (WABA ID)', [wid, btn('اربط تلقائي', function () { var v = wid.value.replace(/\D/g, ''); if (v.length < 10) throw new Error('اكتب WABA ID صحيح'); return rpc('admin_connect_waba', { p_clinic: id, p_waba: v }); }, 'btn', 'بدأ الربط التلقائي. هيوصلك إشعار.')]);
       var ip = panel('معلومات', null, 'clinic'); Rr.appendChild(ip); var il = el('div', 'list'); ip.appendChild(il);
       [['الباقة', PN[c.plan] || c.plan], ['الاشتراك ينتهي', c.paid_until ? R.dateLong(c.paid_until) : '—'], ['واتساب', c.wa_phone_id || 'غير مربوط'], ['رقم العيادة', c.clinic_phone || '—'], ['آخر نشاط', d.last_activity ? R.ago(d.last_activity) : 'لا يوجد'], ['اتسجلت', R.dateLong(c.created_at)]].forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow muted', x[0])); var v = el('b', null, x[1]); v.dir = 'auto'; it.appendChild(v); il.appendChild(it); });
       if (d.usage) { var up = panel('الاستخدام الشهر ده', null, 'chart'); Rr.appendChild(up); var ub = el('div', 'panel-b'); ub.textContent = num(d.usage.patients_month) + ' مريض · ' + num(d.usage.doctors) + ' دكتور'; up.appendChild(ub); }
@@ -269,9 +271,13 @@
     var rows = D.ov.wa_requests || []; var p = el('section', 'panel'); box.appendChild(p); if (!rows.length) p.appendChild(empty('مفيش طلبات', 'link'));
     rows.forEach(function (x) {
       var it = el('div', 'item'); it.style.flexWrap = 'wrap'; var g = el('div', 'grow'); g.appendChild(el('b', null, x.clinic)); var ph = el('div', 't2', x.phone); ph.dir = 'ltr'; ph.style.textAlign = 'start'; g.appendChild(ph); it.appendChild(g);
+      if (x.waba_id) { var wi = el('div', 't2', 'WABA: ' + x.waba_id); wi.dir = 'ltr'; wi.style.textAlign = 'start'; g.appendChild(wi); }
+      if (x.note) { g.appendChild(el('div', 't2', x.note)); }
       var sv = WS[x.status] || [x.status, '']; it.appendChild(badge(sv[0], sv[1]));
       if (x.status === 'requested' || x.status === 'linking') {
-        var w = el('div'); w.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;width:100%'; var inp = el('input'); inp.dir = 'ltr'; inp.placeholder = 'Phone number ID'; inp.style.maxWidth = '220px'; w.appendChild(inp);
+        var w = el('div'); w.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;width:100%';
+        if (x.waba_id) w.appendChild(btn('اربط تلقائي', function () { return rpc('admin_connect_waba', { p_clinic: x.clinic_id, p_waba: x.waba_id, p_request: x.id }); }, 'btn', 'بدأ الربط التلقائي.'));
+        var inp = el('input'); inp.dir = 'ltr'; inp.placeholder = 'Phone number ID'; inp.style.maxWidth = '220px'; w.appendChild(inp);
         w.appendChild(btn('اربط', function () { if (!inp.value.trim()) throw new Error('اكتب Phone number ID'); return rpc('admin_link_wa', { p_clinic: x.clinic_id, p_phone_id: inp.value.trim(), p_request: x.id }); }, 'btn', 'اتربط.'));
         if (x.status === 'requested') w.appendChild(btn('بنربط', function () { return rpc('admin_set_wa_request', { p_request: x.id, p_status: 'linking' }); }));
         w.appendChild(btn('فشل', function () { return rpc('admin_set_wa_request', { p_request: x.id, p_status: 'failed' }); }, 'danger')); it.appendChild(w);

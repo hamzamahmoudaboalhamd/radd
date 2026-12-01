@@ -763,28 +763,7 @@
         return;
       }
       if (last && last.status === 'failed') wb.appendChild(el('p', 'msg err', WSTAT.failed));
-      var ws = el('div', 'wa-steps');
-      [
-        'الأفضل رقم جديد مخصص للعيادة: خط جديد أو رقم مش مستخدم على واتساب.',
-        'لو الرقم عليه واتساب أو واتساب بيزنس، لازم تمسح الحساب الأول: الإعدادات ← الحساب ← حذف حسابي. بعد الربط الرقم مش هيشتغل على تطبيق واتساب العادي، والرد هيبقى من البوت ومن لوحة التحكم.',
-        'سيب الشريحة في تليفون شغال. هيجيلك كود تأكيد برسالة أو مكالمة.',
-        'ابعت الطلب وهنكلمك على واتساب نكمل الربط. بيخلص في نفس اليوم.'
-      ].forEach(function (t, idx) {
-        var row = el('div', 'wa-step');
-        row.appendChild(el('b', null, String(idx + 1)));
-        row.appendChild(el('span', null, t));
-        ws.appendChild(row);
-      });
-      wb.appendChild(ws);
-      var inp = el('input'); inp.type = 'tel'; inp.dir = 'ltr'; inp.inputMode = 'tel'; inp.placeholder = '01xxxxxxxxx'; inp.id = 'wap';
-      var f = el('div', 'field'); var lb = el('label', null, 'رقم واتساب العيادة'); lb.htmlFor = 'wap'; f.appendChild(lb); f.appendChild(inp); wb.appendChild(f);
-      var b = el('button', 'btn block', 'ابعت الطلب'); b.type = 'button'; wb.appendChild(b); var m = el('p', 'msg'); wb.appendChild(m);
-      b.addEventListener('click', async function () {
-        var ph = inp.value.replace(/\D/g, ''); if (ph.indexOf('00') === 0) ph = ph.slice(2); if (/^01\d{9}$/.test(ph)) ph = '2' + ph;
-        if (!/^20\d{10}$/.test(ph)) { R.setMsg(m, 'اكتب رقم موبايل مصري صحيح (01xxxxxxxxx).', 'err'); return; }
-        b.disabled = true; var x = await R.sb.from('wa_requests').insert({ clinic_id: st.clinicId, phone: ph });
-        if (x.error) { R.setMsg(m, R.err(x.error), 'err'); b.disabled = false; return; } V.clinic.render(R.clear(R.$('view')));
-      });
+      R.waGuide(wb, st, function () { V.clinic.render(R.clear(R.$('view'))); });
     });
   } };
 
