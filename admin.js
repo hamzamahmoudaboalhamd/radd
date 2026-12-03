@@ -277,7 +277,6 @@
       if (x.code) { var cd = el('div', 'item'); cd.style.cssText = 'width:100%'; var cb2 = el('b', null, 'الكود: ' + x.code); cb2.dir = 'ltr'; cd.appendChild(cb2); g.appendChild(cb2); }
       if (x.status === 'requested' || x.status === 'code_sent' || x.status === 'code_received' || x.status === 'linking') {
         var w = el('div'); w.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;width:100%';
-        if (x.status === 'requested') w.appendChild(btn('بعتنا الكود للعيادة', function () { return rpc('admin_set_wa_status', { p_request: x.id, p_status: 'code_sent' }); }, 'btn', 'العيادة هتشوف خانة الكود.'));
         var wi2 = el('input'); wi2.dir = 'ltr'; wi2.placeholder = 'WABA ID'; wi2.style.maxWidth = '200px'; wi2.value = x.waba_id || ''; w.appendChild(wi2);
         w.appendChild(btn('اربط تلقائي', function () { var v = wi2.value.replace(/\D/g, ''); if (v.length < 10) throw new Error('اكتب WABA ID صحيح'); return rpc('admin_connect_waba', { p_clinic: x.clinic_id, p_waba: v, p_request: x.id }); }, 'btn', 'بدأ الربط التلقائي.'));
         w.appendChild(btn('فشل', function () { return rpc('admin_set_wa_status', { p_request: x.id, p_status: 'failed' }); }, 'danger')); it.appendChild(w);
