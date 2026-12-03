@@ -628,7 +628,7 @@
   } };
 
   // ================= CLINIC & DOCTORS =================
-  var WSTAT = { requested: 'طلبك وصلنا. هنكلمك قريب نكمل الربط.', linking: 'بنربط الرقم دلوقتي. خليك قريب من التليفون عشان كود التأكيد.', failed: 'حصلت مشكلة في الربط. هنكلمك نحلها.' };
+  var WSTAT = { requested: 'استلمنا رقمك. هنبعتلك كود التفعيل خلال وقت قصير، خليك قريب من التليفون.', code_received: 'استلمنا الكود. بنكمل الربط دلوقتي.', linking: 'بنكمل الربط دلوقتي، هيخلص خلال دقايق.', failed: 'حصلت مشكلة في الربط. هنكلمك نحلها.' };
   V.clinic = { title: 'العيادة', render: function (box) {
     var st = R.state, c = st.clinic;
     var eb = el('button', 'btn sm', 'تعديل بيانات العيادة'); eb.type = 'button';
@@ -757,9 +757,25 @@
     R.sb.from('wa_requests').select('phone,status,created_at').eq('clinic_id', st.clinicId).order('created_at', { ascending: false }).limit(1).then(function (r) {
       var last = r.data && r.data[0]; R.clear(wb);
       if (last && last.status !== 'connected' && last.status !== 'failed') {
-        wb.appendChild(badge(last.status === 'linking' ? 'جاري الربط' : 'تم إرسال الطلب', 'brand'));
+        var n = el('p', 'hint', 'الرقم: ' + last.phone); n.dir = 'auto';
+        if (last.status === 'code_sent') {
+          wb.appendChild(badge('الكود في الطريق', 'brand'));
+          wb.appendChild(el('p', null, 'بعتنا كود من 6 أرقام على رقمك (رسالة أو مكالمة). اكتبه هنا.'));
+          var cf = el('div', 'field'); var ci = el('input'); ci.type = 'text'; ci.inputMode = 'numeric'; ci.dir = 'ltr'; ci.maxLength = 7; ci.placeholder = '123456'; cf.appendChild(ci); wb.appendChild(cf);
+          var cb = el('button', 'btn block', 'ابعت الكود'); cb.type = 'button'; wb.appendChild(cb);
+          var cm = el('p', 'msg'); wb.appendChild(cm);
+          cb.addEventListener('click', async function () {
+            cb.disabled = true;
+            var rr = await R.sb.rpc('clinic_submit_wa_code', { p_code: ci.value });
+            if (rr.error) { R.setMsg(cm, R.err(rr.error), 'err'); cb.disabled = false; return; }
+            V.clinic.render(R.clear(R.$('view')));
+          });
+          wb.appendChild(n);
+          return;
+        }
+        wb.appendChild(badge(last.status === 'requested' ? 'تم استلام الرقم' : 'جاري الربط', 'brand'));
         wb.appendChild(el('p', null, WSTAT[last.status] || ''));
-        var n = el('p', 'hint', 'الرقم: ' + last.phone); n.dir = 'auto'; wb.appendChild(n);
+        wb.appendChild(n);
         return;
       }
       if (last && last.status === 'failed') wb.appendChild(el('p', 'msg err', WSTAT.failed));

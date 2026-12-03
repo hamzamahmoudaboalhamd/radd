@@ -5,7 +5,7 @@
   var STAT = { limit: ['وصلت الحد', 'bad'], pending: ['بانتظار الاشتراك', 'warn'], trial: ['تجربة', 'brand'], active: ['شغالة', 'ok'], past_due: ['منتهية', 'bad'], paused: ['موقوفة', 'warn'] };
   var PN = { none: 'بدون اشتراك', trial: 'تجربة', starter: 'الأساسية', pro: 'الأساسية المتقدمة' };
   PN.pro = 'المتقدمة';
-  var WS = { requested: ['جديد', 'warn'], linking: ['بنربط', 'brand'], connected: ['اتربط', 'ok'], failed: ['فشل', 'bad'] };
+  var WS = { requested: ['جديد', 'warn'], code_sent: ['بانتظار الكود', 'brand'], code_received: ['الكود وصل', 'warn'], linking: ['بنربط', 'brand'], connected: ['اتربط', 'ok'], failed: ['فشل', 'bad'] };
   var PS = { pending: ['بانتظار التأكيد', 'warn'], confirmed: ['اتأكد', 'ok'], rejected: ['مرفوض', 'bad'] };
 
   async function rpc(n, a) { var r = await sb.rpc(n, a || {}); if (r.error) throw r.error; return r.data; }
@@ -267,20 +267,20 @@
 
   // ---------- requests ----------
   VIEWS.requests = { t: 'طلبات الربط', r: function (box) {
-    box.appendChild(pageH('طلبات ربط واتساب', 'اربط الرقم من Meta وبعدين حط الـ Phone number ID هنا.'));
+    box.appendChild(pageH('طلبات ربط واتساب', 'أضف رقم العيادة في بورتفوليو رَدّ على ميتا، واطلب الكود، وبعدين اضغط "اربط تلقائي".'));
     var rows = D.ov.wa_requests || []; var p = el('section', 'panel'); box.appendChild(p); if (!rows.length) p.appendChild(empty('مفيش طلبات', 'link'));
     rows.forEach(function (x) {
       var it = el('div', 'item'); it.style.flexWrap = 'wrap'; var g = el('div', 'grow'); g.appendChild(el('b', null, x.clinic)); var ph = el('div', 't2', x.phone); ph.dir = 'ltr'; ph.style.textAlign = 'start'; g.appendChild(ph); it.appendChild(g);
       if (x.waba_id) { var wi = el('div', 't2', 'WABA: ' + x.waba_id); wi.dir = 'ltr'; wi.style.textAlign = 'start'; g.appendChild(wi); }
       if (x.note) { g.appendChild(el('div', 't2', x.note)); }
       var sv = WS[x.status] || [x.status, '']; it.appendChild(badge(sv[0], sv[1]));
-      if (x.status === 'requested' || x.status === 'linking') {
+      if (x.code) { var cd = el('div', 'item'); cd.style.cssText = 'width:100%'; var cb2 = el('b', null, 'الكود: ' + x.code); cb2.dir = 'ltr'; cd.appendChild(cb2); g.appendChild(cb2); }
+      if (x.status === 'requested' || x.status === 'code_sent' || x.status === 'code_received' || x.status === 'linking') {
         var w = el('div'); w.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;width:100%';
-        if (x.waba_id) w.appendChild(btn('اربط تلقائي', function () { return rpc('admin_connect_waba', { p_clinic: x.clinic_id, p_waba: x.waba_id, p_request: x.id }); }, 'btn', 'بدأ الربط التلقائي.'));
-        var inp = el('input'); inp.dir = 'ltr'; inp.placeholder = 'Phone number ID'; inp.style.maxWidth = '220px'; w.appendChild(inp);
-        w.appendChild(btn('اربط', function () { if (!inp.value.trim()) throw new Error('اكتب Phone number ID'); return rpc('admin_link_wa', { p_clinic: x.clinic_id, p_phone_id: inp.value.trim(), p_request: x.id }); }, 'btn', 'اتربط.'));
-        if (x.status === 'requested') w.appendChild(btn('بنربط', function () { return rpc('admin_set_wa_request', { p_request: x.id, p_status: 'linking' }); }));
-        w.appendChild(btn('فشل', function () { return rpc('admin_set_wa_request', { p_request: x.id, p_status: 'failed' }); }, 'danger')); it.appendChild(w);
+        if (x.status === 'requested') w.appendChild(btn('بعتنا الكود للعيادة', function () { return rpc('admin_set_wa_status', { p_request: x.id, p_status: 'code_sent' }); }, 'btn', 'العيادة هتشوف خانة الكود.'));
+        var wi2 = el('input'); wi2.dir = 'ltr'; wi2.placeholder = 'WABA ID'; wi2.style.maxWidth = '200px'; wi2.value = x.waba_id || ''; w.appendChild(wi2);
+        w.appendChild(btn('اربط تلقائي', function () { var v = wi2.value.replace(/\D/g, ''); if (v.length < 10) throw new Error('اكتب WABA ID صحيح'); return rpc('admin_connect_waba', { p_clinic: x.clinic_id, p_waba: v, p_request: x.id }); }, 'btn', 'بدأ الربط التلقائي.'));
+        w.appendChild(btn('فشل', function () { return rpc('admin_set_wa_status', { p_request: x.id, p_status: 'failed' }); }, 'danger')); it.appendChild(w);
       }
       p.appendChild(it);
     });
