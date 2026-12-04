@@ -1,7 +1,7 @@
 (function () {
   'use strict';
   var R = window.R, el = R.el, sb = R.sb;
-  var D = { ov: null, st: null }, cur = { name: 'overview', param: null };
+  var D = { ov: null, st: null, health: [], fin: null }, cur = { name: 'overview', param: null };
   var STAT = { limit: ['وصلت الحد', 'bad'], pending: ['بانتظار الاشتراك', 'warn'], trial: ['تجربة', 'brand'], active: ['شغالة', 'ok'], past_due: ['منتهية', 'bad'], paused: ['موقوفة', 'warn'] };
   var PN = { none: 'بدون اشتراك', trial: 'تجربة', starter: 'الأساسية', pro: 'الأساسية المتقدمة' };
   PN.pro = 'المتقدمة';
@@ -55,6 +55,20 @@
     return b;
   }
 
+  function healthOf(id) {
+    var h = (D.health || []).filter(function (x) { return x.id === id; })[0]; if (!h) return [];
+    var o = [], d = h.last_activity ? Math.floor((Date.now() - new Date(h.last_activity)) / 864e5) : null;
+    if (h.status === 'past_due') o.push(['الاشتراك منتهي والبوت واقف', 'bad']);
+    else if (h.status === 'paused') o.push(['العيادة موقوفة', 'warn']);
+    else if (h.status === 'pending') o.push(['لسه ما اشتركتش', 'warn']);
+    if (!h.wa_phone_id) o.push([h.wa_request ? 'الربط لسه ما خلصش (' + ((WS[h.wa_request] || [h.wa_request])[0]) + ')' : 'مفيش رقم واتساب مربوط', 'warn']);
+    else if (h.status === 'active' || h.status === 'trial') {
+      if (h.send_errors > 0) o.push(['فشل إرسال ' + h.send_errors + ' رسالة آخر 7 أيام' + (h.last_error ? ': ' + String(h.last_error).slice(0, 80) : ''), 'bad']);
+      if (d === null) o.push(['مربوطة بس محدش كلّم البوت لسه', 'warn']);
+      else if (d >= 7) o.push(['مفيش رسايل بقالها ' + d + ' يوم', 'warn']);
+    }
+    return o;
+  }
   function exportCsv(name, rows, cols) {
     var esc = function (v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     var txt = '\ufeff' + [cols.map(function (c) { return c[1]; }).join(',')].concat(rows.map(function (r) { return cols.map(function (c) { return esc(r[c[0]]); }).join(','); })).join('\n');
@@ -118,12 +132,12 @@
     } catch (e) { showLogin(R.err(e)); }
   }
   async function reload(first) {
-    var r = await Promise.all([rpc('admin_overview'), rpc('admin_stats')]); D.ov = r[0]; D.st = r[1];
+    var r = await Promise.all([rpc('admin_overview'), rpc('admin_stats'), rpc('admin_health').catch(function () { return []; }), rpc('admin_finance').catch(function () { return null; })]); D.ov = r[0]; D.st = r[1]; D.health = r[2] || []; D.fin = r[3];
     if (!first) { updPips(); var a = document.activeElement; if (a && /INPUT|TEXTAREA|SELECT/.test(a.tagName)) return; paint(); }
   }
 
   // ---------- shell ----------
-  var NAV = [['overview', 'نظرة عامة', 'home'], ['clinics', 'العيادات', 'clinic'], ['requests', 'طلبات الربط', 'link'], ['payments', 'المدفوعات', 'card'], ['reports', 'التقارير', 'chart']];
+  var NAV = [['overview', 'نظرة عامة', 'home'], ['clinics', 'العيادات', 'clinic'], ['requests', 'طلبات الربط', 'link'], ['payments', 'المدفوعات', 'card'], ['finance', 'التجديدات والإيراد', 'clock'], ['reports', 'التقارير', 'chart']];
   function buildShell() {
     var root = R.clear(R.$('root')), shell = el('div', 'shell'); root.appendChild(shell);
     var side = el('aside', 'side'); shell.appendChild(side);
@@ -203,6 +217,7 @@
     (D.ov.payments || []).filter(function (p) { return p.status === 'pending'; }).forEach(function (p) { items.push(['دفعة ' + money(p.amount_egp) + ' من ' + p.clinic, 'payments', 'warn']); });
     (D.ov.wa_requests || []).filter(function (r) { return r.status === 'requested' || r.status === 'linking'; }).forEach(function (r) { items.push(['طلب ربط: ' + r.clinic, 'requests', 'warn']); });
     (D.ov.clinics || []).forEach(function (c) { var d = daysLeft(c.trial_ends_at); if (c.status === 'trial' && d !== null && d <= 3) items.push([c.name + ': التجربة ' + (d < 0 ? 'خلصت' : 'بتخلص بعد ' + d + ' يوم'), 'clinics/' + c.id, 'brand']); if (c.status === 'past_due') items.push([c.name + ': الاشتراك منتهي', 'clinics/' + c.id, 'bad']); });
+    (D.health || []).forEach(function (h) { healthOf(h.id).filter(function (x) { return x[1] === 'bad'; }).forEach(function (x) { items.push([h.name + ': ' + x[0], 'clinics/' + h.id, 'bad']); }); });
     if (!items.length) tp.appendChild(empty('مفيش حاجة محتاجة تدخل', 'checkCircle')); items.slice(0, 12).forEach(function (x) {
       var it = el('button', 'item'); it.type = 'button'; it.appendChild(el('span', 'grow', x[0])); it.appendChild(badge('افتح', x[2])); it.addEventListener('click', function () { location.hash = '#/' + x[1]; }); tp.appendChild(it);
     });
@@ -227,7 +242,7 @@
         var it = el('button', 'item'); it.type = 'button'; it.appendChild(el('span', 'avatar', R.initial(c.name)));
         var g = el('div', 'grow'); var t1 = el('div', 't1'); t1.appendChild(el('b', null, c.name)); g.appendChild(t1);
         g.appendChild(el('div', 't2', [c.specialty, c.email].filter(Boolean).join(' · '))); it.appendChild(g);
-        if (!c.wa_phone_id) it.appendChild(badge('بدون واتساب', 'warn')); it.appendChild(badge(PN[c.plan] || c.plan, '')); var sv = STAT[c.status] || [c.status, '']; it.appendChild(badge(sv[0], sv[1]));
+        var hi = healthOf(c.id); if (hi.length) it.appendChild(badge(hi.some(function (x) { return x[1] === 'bad'; }) ? 'مشكلة' : 'تنبيه', hi.some(function (x) { return x[1] === 'bad'; }) ? 'bad' : 'warn')); if (!c.wa_phone_id) it.appendChild(badge('بدون واتساب', 'warn')); it.appendChild(badge(PN[c.plan] || c.plan, '')); var sv = STAT[c.status] || [c.status, '']; it.appendChild(badge(sv[0], sv[1]));
         it.addEventListener('click', function () { location.hash = '#/clinics/' + c.id; }); lst.appendChild(it);
       });
     }
@@ -262,6 +277,37 @@
       (d.services || []).forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow', x.name)); it.appendChild(el('b', null, x.price != null ? x.price + ' ج' : '—')); sl.appendChild(it); });
       var pp = panel('المدفوعات', null, 'card'); L.appendChild(pp); if (!(d.payments || []).length) pp.appendChild(empty('مفيش مدفوعات', 'card'));
       (d.payments || []).forEach(function (p) { var it = el('div', 'item'); var g = el('div', 'grow'); g.appendChild(el('b', null, (PN[p.plan] || p.plan) + ' — ' + p.months + ' شهر')); g.appendChild(el('div', 't2', R.dateLong(p.created_at))); it.appendChild(g); it.appendChild(el('b', null, money(p.amount_egp))); var sv2 = PS[p.status] || [p.status, '']; it.appendChild(badge(sv2[0], sv2[1])); pp.appendChild(it); });
+
+      // ---- health ----
+      var hp = panel('صحة العيادة', null, 'checkCircle'); Rr.insertBefore(hp, Rr.firstChild); var hb = el('div', 'list'); hp.appendChild(hb);
+      var hi = healthOf(id);
+      if (!hi.length) { var ok = el('div', 'item'); ok.appendChild(el('span', 'grow', 'كله تمام: الاشتراك شغال والواتساب مربوط والرسايل ماشية.')); ok.appendChild(badge('سليمة', 'ok')); hb.appendChild(ok); }
+      hi.forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow', x[0])); it.appendChild(badge(x[1] === 'bad' ? 'مشكلة' : 'تنبيه', x[1])); hb.appendChild(it); });
+
+      // ---- manage ----
+      var mp = panel('إدارة العيادة', null, 'gear'); L.appendChild(mp); var mb = el('div', 'panel-b stack'); mp.appendChild(mb);
+      function fld(label, val, ltr) { var f = el('div', 'field'); f.appendChild(el('label', null, label)); var i = el('input'); i.value = val || ''; if (ltr) i.dir = 'ltr'; f.appendChild(i); mb.appendChild(f); return i; }
+      var fn = fld('اسم العيادة', c.name), fs = fld('التخصص', c.specialty), fp = fld('رقم العيادة', c.clinic_phone, true), fa = fld('العنوان', c.address);
+      var sv0 = el('div'); sv0.appendChild(btn('احفظ البيانات', function () { return rpc('admin_update_clinic', { p_clinic: id, p_name: fn.value, p_specialty: fs.value, p_clinic_phone: fp.value, p_address: fa.value }); }, 'btn', 'اتحفظت البيانات.')); mb.appendChild(sv0);
+      var pf = el('div', 'field'); pf.appendChild(el('label', null, 'الباقة وتاريخ التجديد (تعديل يدوي)')); var pw = el('div'); pw.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;align-items:center'; pf.appendChild(pw); mb.appendChild(pf);
+      var ps = el('select'); ps.style.width = 'auto'; [['starter', PN.starter], ['pro', PN.pro]].forEach(function (q) { var o = el('option', null, q[1]); o.value = q[0]; if (q[0] === c.plan) o.selected = true; ps.appendChild(o); }); pw.appendChild(ps);
+      var pd = el('input'); pd.type = 'date'; pd.dir = 'ltr'; pd.style.width = 'auto'; if (c.paid_until) pd.value = new Date(c.paid_until).toLocaleDateString('en-CA'); pw.appendChild(pd);
+      pw.appendChild(btn('احفظ', function () { if (!pd.value) throw new Error('اختار تاريخ التجديد'); return rpc('admin_set_plan', { p_clinic: id, p_plan: ps.value, p_paid_until: new Date(pd.value + 'T23:59:00').toISOString() }); }, 'btn', 'اتعدّل التجديد.'));
+      var df = el('div', 'field'); df.appendChild(el('label', null, 'منطقة خطر')); var dw = el('div'); df.appendChild(dw); mb.appendChild(df);
+      dw.appendChild(btn('امسح العيادة نهائياً', function () { var t = prompt('ده هيمسح العيادة وكل بياناتها ومحادثاتها ومفيش رجوع.\nاكتب اسم العيادة بالظبط للتأكيد:\n' + c.name); if (t === null) throw new Error('cancel'); return rpc('admin_delete_clinic', { p_clinic: id, p_name: t }).then(function () { location.hash = '#/clinics'; }); }, 'danger', 'اتمسحت العيادة.'));
+
+      // ---- notes ----
+      var np = panel('ملاحظات خاصة', null, 'chat'); Rr.appendChild(np); var nb = el('div', 'panel-b stack'); np.appendChild(nb);
+      var nt = el('textarea'); nt.rows = 3; nt.placeholder = 'اكتب ملاحظة (مش بتظهر للعيادة)'; nb.appendChild(nt);
+      var nw = el('div'); nw.appendChild(btn('أضف ملاحظة', function () { if (!nt.value.trim()) throw new Error('اكتب الملاحظة'); return rpc('admin_add_note', { p_clinic: id, p_body: nt.value }); }, 'btn', 'اتضافت الملاحظة.')); nb.appendChild(nw);
+      var nl = el('div', 'list'); np.appendChild(nl);
+      (d.notes || []).forEach(function (n) { var it = el('div', 'item'); var g = el('div', 'grow'); var bd = el('div', null, n.body); bd.style.whiteSpace = 'pre-wrap'; g.appendChild(bd); g.appendChild(el('div', 't2', R.dateLong(n.created_at))); it.appendChild(g); it.appendChild(btn('مسح', function () { if (!confirm('تمسح الملاحظة؟')) throw new Error('cancel'); return rpc('admin_delete_note', { p_id: n.id }); }, 'danger')); nl.appendChild(it); });
+
+      // ---- log ----
+      var LA = { activate: 'تفعيل اشتراك', status: 'تغيير حالة', wa_link: 'واتساب', note: 'ملاحظة', edit: 'تعديل بيانات', plan: 'تعديل الباقة', delete: 'مسح' };
+      var lp = panel('سجل الإجراءات', null, 'clock'); Rr.appendChild(lp); var ll = el('div', 'list'); lp.appendChild(ll);
+      if (!(d.log || []).length) lp.appendChild(empty('لسه مفيش إجراءات مسجّلة', 'clock'));
+      (d.log || []).forEach(function (x) { var it = el('div', 'item'); var g = el('div', 'grow'); g.appendChild(el('b', null, LA[x.action] || x.action)); g.appendChild(el('div', 't2', (x.detail || '') + ' · ' + R.dateLong(x.created_at))); it.appendChild(g); ll.appendChild(it); });
     }).catch(function () { R.clear(holder); holder.appendChild(empty('مقدرناش نحمّل العيادة', 'clinic')); });
   }
 
@@ -283,6 +329,32 @@
       }
       p.appendChild(it);
     });
+  } };
+
+  // ---------- finance ----------
+  VIEWS.finance = { t: 'التجديدات والإيراد', r: function (box) {
+    var f = D.fin || { months: [], renewals: [] }, rn = f.renewals || [], ms = f.months || [];
+    var now = ms.length ? ms[ms.length - 1].revenue : 0, prev = ms.length > 1 ? ms[ms.length - 2].revenue : 0;
+    var over = rn.filter(function (x) { return x.days_left < 0; }), soon = rn.filter(function (x) { return x.days_left >= 0 && x.days_left <= 30; });
+    var exp = soon.reduce(function (a, x) { return a + (x.price || 0); }, 0);
+    var rows = rn.map(function (x) { return { name: x.name, email: x.email, plan: PN[x.plan] || x.plan, paid_until: x.paid_until ? x.paid_until.slice(0, 10) : '', days_left: x.days_left, price: x.price }; });
+    box.appendChild(pageH('التجديدات والإيراد', 'مين هيجدد، مين متأخر، وكام دخل كل شهر.', [exportBtn('renewals', rows, [['name', 'العيادة'], ['email', 'الإيميل'], ['plan', 'الباقة'], ['paid_until', 'ينتهي'], ['days_left', 'متبقي (يوم)'], ['price', 'السعر']])]));
+    var st = el('div', 'kpi-grid stagger'); box.appendChild(st);
+    st.appendChild(kpiCard(money(now), 'إيراد الشهر ده', 'دفعات مؤكدة', 'card'));
+    st.appendChild(kpiCard(money(prev), 'إيراد الشهر اللي فات', null, 'chart'));
+    st.appendChild(kpiCard(money(exp), 'متوقع خلال 30 يوم', num(soon.length) + ' عيادة هتجدد', 'clock'));
+    st.appendChild(kpiCard(num(over.length), 'متأخرة عن التجديد', over.length ? 'محتاجة متابعة' : 'مفيش', 'bell', { alert: over.length > 0 }));
+    var cols = el('div', 'cols'); cols.style.marginTop = '18px'; box.appendChild(cols); var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
+    var rp = panel('التجديدات القادمة والمتأخرة', null, 'clock'); L.appendChild(rp);
+    if (!rn.length) rp.appendChild(empty('مفيش اشتراكات', 'card'));
+    rn.forEach(function (x) {
+      var it = el('button', 'item'); it.type = 'button'; var g = el('div', 'grow'); g.appendChild(el('b', null, x.name)); g.appendChild(el('div', 't2', (PN[x.plan] || x.plan) + ' · ينتهي ' + R.dateLong(x.paid_until) + ' · ' + money(x.price))); it.appendChild(g);
+      it.appendChild(badge(x.days_left < 0 ? 'متأخر ' + Math.abs(x.days_left) + ' يوم' : 'باقي ' + x.days_left + ' يوم', x.days_left < 0 ? 'bad' : x.days_left <= 7 ? 'warn' : 'ok'));
+      it.addEventListener('click', function () { location.hash = '#/clinics/' + x.id; }); rp.appendChild(it);
+    });
+    var bp = panel('الإيراد آخر 12 شهر', null, 'chart'); Rr.appendChild(bp);
+    var mx = Math.max.apply(null, ms.map(function (m) { return m.revenue; }).concat([1])); var g = el('div', 'bars'); bp.appendChild(g);
+    ms.forEach(function (m) { var r = el('div', 'bar-row'); r.appendChild(el('span', null, m.m)); var t = el('div', 'tr'), i = el('i'); i.style.width = Math.round(m.revenue / mx * 100) + '%'; t.appendChild(i); r.appendChild(t); r.appendChild(el('b', null, money(m.revenue))); g.appendChild(r); });
   } };
 
   // ---------- reports & payments ----------
