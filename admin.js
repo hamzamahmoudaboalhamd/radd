@@ -137,7 +137,7 @@
   }
 
   // ---------- shell ----------
-  var NAV = [['overview', 'نظرة عامة', 'home'], ['clinics', 'العيادات', 'clinic'], ['requests', 'طلبات الربط', 'link'], ['payments', 'المدفوعات', 'card'], ['finance', 'التجديدات والإيراد', 'clock'], ['costs', 'التكاليف والأرباح', 'chart'], ['reports', 'التقارير', 'chart']];
+  var NAV = [['overview', 'نظرة عامة', 'home'], ['clinics', 'العيادات', 'clinic'], ['requests', 'طلبات الربط', 'link'], ['money', 'الفلوس', 'card'], ['reports', 'التقارير', 'chart']];
   function buildShell() {
     var root = R.clear(R.$('root')), shell = el('div', 'shell'); root.appendChild(shell);
     var side = el('aside', 'side'); shell.appendChild(side);
@@ -146,7 +146,7 @@
     sbBrand.appendChild(el('span', 'side-sub', 'إدارة'));
     side.appendChild(sbBrand);
     var nav = el('nav'); side.appendChild(nav);
-    function mk(host) { NAV.forEach(function (n) { var a = el('a'); a.href = '#/' + n[0]; a.dataset.r = n[0]; a.appendChild(R.icon(n[2])); a.appendChild(el('span', null, n[1])); if (n[0] === 'requests' || n[0] === 'payments') { var p = el('span', 'pip'); p.hidden = true; p.dataset.pip = n[0]; a.appendChild(p); } host.appendChild(a); }); }
+    function mk(host) { NAV.forEach(function (n) { var a = el('a'); a.href = '#/' + n[0]; a.dataset.r = n[0]; a.appendChild(R.icon(n[2])); a.appendChild(el('span', null, n[1])); if (n[0] === 'requests' || n[0] === 'money') { var p = el('span', 'pip'); p.hidden = true; p.dataset.pip = n[0]; a.appendChild(p); } host.appendChild(a); }); }
     mk(nav);
     var foot = el('div', 'foot'); side.appendChild(foot); foot.appendChild(R.acctButton('acct', { name: 'الإدارة', sub: 'مدير النظام', items: [['#/reports', 'التقارير والإحصائيات', 'chart'], ['index.html?as=clinic', 'افتح تطبيق العيادة', 'clinic']] }));
     var col = el('div', 'col'); shell.appendChild(col);
@@ -156,12 +156,13 @@
     var tab = el('nav', 'tabbar'); shell.appendChild(tab); mk(tab); updPips();
   }
   function updPips() {
-    var c = { requests: D.st.pending_wa, payments: D.st.pending_payments };
+    var c = { requests: D.st.pending_wa, money: D.st.pending_payments };
     document.querySelectorAll('[data-pip]').forEach(function (p) { var n = c[p.dataset.pip] || 0; p.textContent = n; p.hidden = !n; });
   }
   var VIEWS = {};
   function route() {
     var h = (location.hash || '#/overview').replace(/^#\//, '').split('/');
+    var AL = { payments: ['money', 'dues'], finance: ['money', 'renew'], costs: ['money', 'bills'] }; if (AL[h[0]]) h = AL[h[0]];
     cur = { name: VIEWS[h[0]] ? h[0] : 'overview', param: h[1] || null };
     document.querySelectorAll('[data-r]').forEach(function (a) { if (a.dataset.r === cur.name) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
     R.$('tt').textContent = VIEWS[cur.name].t; document.title = VIEWS[cur.name].t + ' — رَدّ';
@@ -332,13 +333,13 @@
   } };
 
   // ---------- finance ----------
-  VIEWS.finance = { t: 'التجديدات والإيراد', r: function (box) {
+  function renewalsView(box) {
     var f = D.fin || { months: [], renewals: [] }, rn = f.renewals || [], ms = f.months || [];
     var now = ms.length ? ms[ms.length - 1].revenue : 0, prev = ms.length > 1 ? ms[ms.length - 2].revenue : 0;
     var over = rn.filter(function (x) { return x.days_left < 0; }), soon = rn.filter(function (x) { return x.days_left >= 0 && x.days_left <= 30; });
     var exp = soon.reduce(function (a, x) { return a + (x.price || 0); }, 0);
     var rows = rn.map(function (x) { return { name: x.name, email: x.email, plan: PN[x.plan] || x.plan, paid_until: x.paid_until ? x.paid_until.slice(0, 10) : '', days_left: x.days_left, price: x.price }; });
-    box.appendChild(pageH('التجديدات والإيراد', 'مين هيجدد، مين متأخر، وكام دخل كل شهر.', [exportBtn('renewals', rows, [['name', 'العيادة'], ['email', 'الإيميل'], ['plan', 'الباقة'], ['paid_until', 'ينتهي'], ['days_left', 'متبقي (يوم)'], ['price', 'السعر']])]));
+    box.appendChild(pageH('التجديدات', 'مين هيجدد، مين متأخر، وكام دخل كل شهر.', [exportBtn('renewals', rows, [['name', 'العيادة'], ['email', 'الإيميل'], ['plan', 'الباقة'], ['paid_until', 'ينتهي'], ['days_left', 'متبقي (يوم)'], ['price', 'السعر']])]));
     var st = el('div', 'kpi-grid stagger'); box.appendChild(st);
     st.appendChild(kpiCard(money(now), 'إيراد الشهر ده', 'دفعات مؤكدة', 'card'));
     st.appendChild(kpiCard(money(prev), 'إيراد الشهر اللي فات', null, 'chart'));
@@ -355,70 +356,8 @@
     var bp = panel('الإيراد آخر 12 شهر', null, 'chart'); Rr.appendChild(bp);
     var mx = Math.max.apply(null, ms.map(function (m) { return m.revenue; }).concat([1])); var g = el('div', 'bars'); bp.appendChild(g);
     ms.forEach(function (m) { var r = el('div', 'bar-row'); r.appendChild(el('span', null, m.m)); var t = el('div', 'tr'), i = el('i'); i.style.width = Math.round(m.revenue / mx * 100) + '%'; t.appendChild(i); r.appendChild(t); r.appendChild(el('b', null, money(m.revenue))); g.appendChild(r); });
-  } };
+  }
 
-
-  // ---------- costs & profit ----------
-  VIEWS.costs = { t: 'التكاليف والأرباح', r: function (box) {
-    var C = D.costs; box.appendChild(pageH('التكاليف والأرباح', 'كل عيادة بتدفع كام، وكام منه بيروح توكنز وميتا ومصاريف ثابتة، وكام صافي ليك.'));
-    if (!C) { box.appendChild(empty('مقدرتش أحمّل الأرقام. جرّب تحدّث الصفحة.', 'card')); return; }
-    var S = C.settings, cl = C.clinics || [], dues = C.dues || [];
-    function aiOf(x) { return x.ai_msgs > 0 ? x.ai_actual : x.ai_est; }
-    function costOf(x) { return aiOf(x) + x.meta + x.fixed_share; }
-    function r0(n) { return Math.round(n); }
-    var sub = cl.reduce(function (a, x) { return a + x.due_month; }, 0), cost = cl.reduce(function (a, x) { return a + costOf(x); }, 0);
-    var owed = dues.reduce(function (a, x) { return a + x.amount; }, 0);
-    var st = el('div', 'kpi-grid stagger'); box.appendChild(st);
-    st.appendChild(kpiCard(money(owed), 'مستحق تستلمه', num(dues.length) + ' دفعة منتظرة', 'card', { alert: dues.length > 0 }));
-    st.appendChild(kpiCard(money(C.month_revenue), 'اتحصّل الشهر ده', 'منها تأسيس ' + money(C.month_setup), 'chart'));
-    st.appendChild(kpiCard(money(r0(cost)), 'تكلفة شهرية متوقعة', 'توكنز + ميتا + ثابتة', 'clock'));
-    st.appendChild(kpiCard(money(r0(sub - cost)), 'صافي ربح شهري متوقع', 'من ' + money(sub) + ' اشتراكات', 'sparkles'));
-    var cols = el('div', 'cols'); cols.style.marginTop = '18px'; box.appendChild(cols); var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
-
-    var dp = panel('مستحقات منتظرة (عيادات جديدة وتجديدات)', null, 'card'); L.appendChild(dp);
-    if (!dues.length) dp.appendChild(empty('مفيش مستحقات منتظرة', 'card'));
-    dues.forEach(function (x) {
-      var it = el('div', 'item'); it.style.flexWrap = 'wrap'; var g = el('div', 'grow'); g.appendChild(el('b', null, x.clinic));
-      var parts = [(PN[x.plan] || x.plan) + ' ' + (x.months > 1 ? x.months + ' شهور ' : '') + money(x.subscription)]; if (x.setup_fee > 0) parts.push('تأسيس ' + money(x.setup_fee)); if (x.discount_pct > 0) parts.push('خصم ' + x.discount_pct + '%');
-      g.appendChild(el('div', 't2', parts.join(' + ') + ' · ' + R.dateLong(x.created_at) + (x.reference ? ' · مرجع ' + x.reference : ''))); it.appendChild(g);
-      it.appendChild(el('b', null, money(x.amount))); it.appendChild(badge('لسه ما دفعش', 'warn'));
-      var w = el('div'); w.style.cssText = 'display:flex;gap:8px;width:100%;flex-wrap:wrap';
-      w.appendChild(btn('تم الدفع ✓', function () { return rpc('admin_activate', { p_clinic: x.clinic_id, p_plan: x.plan, p_months: x.months }); }, 'btn', 'اتسجّل الدفع واتفعّل الاشتراك.'));
-      w.appendChild(btn('لسه ما دفعش', function () { return rpc('admin_mark_unpaid', { p_clinic: x.clinic_id, p_detail: 'لسه ما دفعش ' + money(x.amount) + ' (متابعة ' + new Date().toLocaleDateString('en-GB') + ')' }); }, 'soft', 'اتسجّلت متابعة: لسه ما دفعش.'));
-      w.appendChild(btn('ارفض', function () { return rpc('admin_reject_payment', { p_id: x.id }); }, 'danger'));
-      it.appendChild(w); dp.appendChild(it);
-    });
-
-    var cp = panel('تكلفة وصافي كل عيادة (الشهر ده)', null, 'clinic'); L.appendChild(cp);
-    if (!cl.length) cp.appendChild(empty('مفيش عيادات شغالة', 'clinic'));
-    cl.forEach(function (x) {
-      var it = el('button', 'item'); it.type = 'button'; var g = el('div', 'grow'); g.appendChild(el('b', null, x.name));
-      var ai = aiOf(x), net = x.due_month - costOf(x);
-      g.appendChild(el('div', 't2', 'اشتراك ' + money(x.due_month) + (x.discount_pct ? ' (بعد خصم ' + x.discount_pct + '%)' : '') + ' · توكنز ' + money(r0(ai)) + (x.ai_msgs > 0 ? ' (فعلي، ' + num(x.ai_msgs) + ' رد)' : ' (تقدير)') + ' · ميتا ' + money(r0(x.meta)) + ' · ثابتة ' + money(r0(x.fixed_share))));
-      it.appendChild(g); it.appendChild(badge('صافي ' + money(r0(net)), net >= 0 ? 'ok' : 'bad'));
-      it.addEventListener('click', function () { location.hash = '#/clinics/' + x.id; }); cp.appendChild(it);
-    });
-
-    var ex = panel('فين بتروح فلوس الاشتراك؟', null, 'sparkles'); Rr.appendChild(ex); var eb = el('div', 'panel-b');
-    function line(t) { var p = el('p', 'muted', t); p.style.margin = '6px 0'; eb.appendChild(p); }
-    [['starter', 'الأساسية', S.price_starter, S.ai_est_starter], ['pro', 'الأساسية المتقدمة', S.price_pro, S.ai_est_pro]].forEach(function (k) {
-      var fx = S.fixed_monthly_egp / Math.max(C.active_count, 1), net = k[2] - k[3] - fx;
-      var b = el('b', null, k[1] + ' — ' + money(k[2]) + ' في الشهر'); b.style.display = 'block'; b.style.marginTop = '8px'; eb.appendChild(b);
-      line('توكنز الذكاء الاصطناعي ≈ ' + money(k[3]) + ' (بيتحدّث بالفعلي لما البوت يسجّل الردود)');
-      line('نصيبها من المصاريف الثابتة (سيرفرات وأدوات) ≈ ' + money(r0(fx)) + ' (' + money(S.fixed_monthly_egp) + ' ÷ ' + C.active_count + ' عيادة)');
-      line('صافي ليك ≈ ' + money(r0(net)));
-    });
-    var b2 = el('b', null, 'رسوم ميتا'); b2.style.display = 'block'; b2.style.marginTop = '10px'; eb.appendChild(b2);
-    line('رد البوت جوه 24 ساعة من رسالة المريض ببلاش. القوالب (تذكير/متابعة برا الـ24 ساعة) ≈ ' + S.meta_msg_egp + ' ج للرسالة، وبتتحسب على حسابك أنت لأن الأرقام تحت حساب رَدّ.');
-    var b3 = el('b', null, 'رسوم التأسيس ' + money(S.setup_fee_egp)); b3.style.display = 'block'; b3.style.marginTop = '10px'; eb.appendChild(b3);
-    line('بتتحصّل مرة واحدة مع أول دفعة، وبتغطي تجهيز العيادة وربط الواتساب. مش داخلة في التكاليف الشهرية.');
-    ex.appendChild(eb);
-
-    var sp = panel('أرقام الحساب (تقدر تعدّلها)', null, 'sparkles'); Rr.appendChild(sp); var sb2 = el('div', 'panel-b'); sp.appendChild(sb2);
-    var F = [['usd_rate', 'سعر الدولار بالجنيه'], ['fixed_monthly_egp', 'مصاريف ثابتة شهرية (ج)'], ['meta_msg_egp', 'تكلفة قالب ميتا للرسالة (ج)'], ['setup_fee_egp', 'رسوم التأسيس (ج)'], ['price_starter', 'سعر الأساسية (ج)'], ['price_pro', 'سعر المتقدمة (ج)'], ['ai_est_starter', 'تقدير توكنز الأساسية (ج)'], ['ai_est_pro', 'تقدير توكنز المتقدمة (ج)']], inp = {};
-    F.forEach(function (f) { var d = el('div', 'field'), lb = el('label', null, f[1]), i = el('input'); i.type = 'number'; i.step = 'any'; i.dir = 'ltr'; i.value = S[f[0]]; inp[f[0]] = i; d.appendChild(lb); d.appendChild(i); sb2.appendChild(d); });
-    sb2.appendChild(btn('احفظ الأرقام', function () { var o = {}; F.forEach(function (f) { o[f[0]] = Number(inp[f[0]].value); }); return rpc('admin_cost_settings_set', { p: o }); }, 'btn', 'اتحفظت الأرقام.'));
-  } };
 
   // ---------- reports & payments ----------
   VIEWS.reports = { t: 'التقارير والإحصائيات', r: function (box) {
@@ -446,17 +385,111 @@
       if (!(d.top || []).length) { var tb = el('div', 'panel-b'); tb.appendChild(el('p', 'muted', 'لسه مفيش عيادات.')); tp.appendChild(tb); }
     }).catch(function (e) { R.clear(holder); holder.appendChild(el('p', 'msg err', R.err(e))); });
   } };
-  VIEWS.payments = { t: 'المدفوعات', r: function (box) {
-    var rows = D.ov.payments || [];
-    box.appendChild(pageH('المدفوعات', 'اتأكد من الإنستاباي قبل التفعيل.', [exportBtn('payments', rows, [['clinic', 'العيادة'], ['plan', 'الباقة'], ['months', 'شهور'], ['amount_egp', 'المبلغ'], ['reference', 'المرجع'], ['status', 'الحالة'], ['created_at', 'التاريخ']])]));
-    var p = el('section', 'panel'); box.appendChild(p); if (!rows.length) p.appendChild(empty('مفيش مدفوعات', 'card'));
-    rows.forEach(function (x) {
-      var it = el('div', 'item'); it.style.flexWrap = 'wrap'; var g = el('div', 'grow'); g.appendChild(el('b', null, x.clinic)); var t2 = el('div', 't2', (PN[x.plan] || x.plan) + ' — ' + x.months + ' شهر · ' + R.dateLong(x.created_at) + ' · مرجع: ' + (x.reference || '—')); g.appendChild(t2); it.appendChild(g);
-      it.appendChild(el('b', null, money(x.amount_egp))); var sv = PS[x.status] || [x.status, '']; it.appendChild(badge(sv[0], sv[1]));
-      if (x.status === 'pending') { var w = el('div'); w.style.cssText = 'display:flex;gap:8px;width:100%'; w.appendChild(btn('استلمت وفعّل', function () { return rpc('admin_activate', { p_clinic: x.clinic_id, p_plan: x.plan, p_months: x.months }); }, 'btn', 'اتفعّل الاشتراك.')); w.appendChild(btn('ارفض', function () { return rpc('admin_reject_payment', { p_id: x.id }); }, 'danger')); it.appendChild(w); }
-      p.appendChild(it);
-    });
+  // ---------- money (dues, bills, profit, renewals) ----------
+  var MT = 'dues', MM = 0;
+  function monthKey(off) { var d = new Date(Date.now() + 2 * 36e5); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - off); return d.toISOString().slice(0, 7); }
+  var MAR = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+  function monthName(k) { return MAR[+k.slice(5, 7) - 1] + ' ' + k.slice(0, 4); }
+  var BILLKEY = {};
+  VIEWS.money = { t: 'الفلوس', r: function (box, param) {
+    if (param && ['dues', 'bills', 'profit', 'renew'].indexOf(param) > -1) MT = param;
+    box.appendChild(pageH('الفلوس', 'اللي هتستلمه من العيادات، واللي بتدفعه، وربحك.'));
+    var tabs = el('div', 'chips'); tabs.style.marginBottom = '16px';
+    [['dues', 'مستحقات من العيادات'], ['bills', 'مصاريف عليا'], ['profit', 'الأرباح'], ['renew', 'التجديدات']].forEach(function (t) {
+      var l = el('label', 'chip'), i = el('input'); i.type = 'radio'; i.name = 'mt'; i.checked = MT === t[0];
+      i.addEventListener('change', function () { MT = t[0]; paint(); }); l.appendChild(i); l.appendChild(el('span', null, t[1])); tabs.appendChild(l);
+    }); box.appendChild(tabs);
+    var body = el('div'); box.appendChild(body);
+    if (MT === 'dues') return duesView(body);
+    if (MT === 'renew') return renewalsView(body);
+    var mrow = el('div', 'chips'); mrow.style.marginBottom = '16px';
+    [[0, 'الشهر ده'], [1, 'الشهر اللي فات']].forEach(function (m) { var l = el('label', 'chip'), i = el('input'); i.type = 'radio'; i.name = 'mm'; i.checked = MM === m[0]; i.addEventListener('change', function () { MM = m[0]; paint(); }); l.appendChild(i); l.appendChild(el('span', null, m[1] + ' (' + monthName(monthKey(m[0])) + ')')); mrow.appendChild(l); });
+    body.appendChild(mrow);
+    var holder = el('div'); body.appendChild(holder); holder.appendChild(el('div', 'skel card'));
+    rpc('admin_cost_bills', { p_month: monthKey(MM) }).then(function (d) {
+      if (!R.$('view') || !R.$('view').contains(holder)) return; R.clear(holder);
+      if (MT === 'bills') billsView(holder, d); else profitView(holder, d);
+    }).catch(function (e) { R.clear(holder); holder.appendChild(el('p', 'msg err', R.err(e))); });
   } };
+
+  function duesView(box) {
+    var C = D.costs || { dues: [] }, dues = C.dues || [], owed = dues.reduce(function (a, x) { return a + x.amount; }, 0);
+    var st = el('div', 'kpi-grid stagger'); box.appendChild(st);
+    st.appendChild(kpiCard(money(owed), 'لسه ما اتدفعش ليك', num(dues.length) + ' دفعة من عيادات', 'card', { alert: dues.length > 0 }));
+    st.appendChild(kpiCard(money(C.month_revenue || 0), 'اتحصّل الشهر ده', 'اشتراكات + تأسيس', 'chart'));
+    var p = panel('دفعات منتظرة من العيادات', null, 'card'); p.style.marginTop = '16px'; box.appendChild(p);
+    if (!dues.length) p.appendChild(empty('مفيش دفعات منتظرة', 'card'));
+    dues.forEach(function (x) {
+      var it = el('div', 'item'); it.style.flexWrap = 'wrap'; var g = el('div', 'grow'); g.appendChild(el('b', null, x.clinic));
+      g.appendChild(el('div', 't2', 'الاشتراك (' + (PN[x.plan] || x.plan) + (x.months > 1 ? '، ' + x.months + ' شهور' : '') + '): ' + money(x.subscription)));
+      if (x.setup_fee > 0) g.appendChild(el('div', 't2', 'رسوم التأسيس: ' + money(x.setup_fee)));
+      if (x.discount_pct > 0) g.appendChild(el('div', 't2', 'خصم إحالة: ' + x.discount_pct + '%'));
+      g.appendChild(el('div', 't2', 'تاريخ الطلب: ' + R.dateLong(x.created_at) + (x.reference ? ' · مرجع ' + x.reference : ''))); it.appendChild(g);
+      var tot = el('div'); tot.style.textAlign = 'end'; tot.appendChild(el('b', null, money(x.amount))); tot.appendChild(el('div', 't2', 'الإجمالي')); it.appendChild(tot);
+      var w = el('div'); w.style.cssText = 'display:flex;gap:8px;width:100%;flex-wrap:wrap';
+      w.appendChild(btn('اتدفع ✓', function () { return rpc('admin_activate', { p_clinic: x.clinic_id, p_plan: x.plan, p_months: x.months }); }, 'btn', 'اتسجّل الدفع واتفعّل الاشتراك.'));
+      w.appendChild(btn('لسه ما اتدفعش', function () { return rpc('admin_mark_unpaid', { p_clinic: x.clinic_id, p_detail: 'لسه ما دفعش ' + money(x.amount) + ' (متابعة ' + new Date().toLocaleDateString('en-GB') + ')' }); }, 'soft', 'اتسجّلت متابعة.'));
+      w.appendChild(btn('ارفض', function () { return rpc('admin_reject_payment', { p_id: x.id }); }, 'danger'));
+      it.appendChild(w); p.appendChild(it);
+    });
+    var hist = (D.ov.payments || []).filter(function (x) { return x.status !== 'pending'; });
+    var hp = panel('آخر المدفوعات', hist.length ? exportBtn('payments', D.ov.payments || [], [['clinic', 'العيادة'], ['plan', 'الباقة'], ['months', 'شهور'], ['amount_egp', 'المبلغ'], ['reference', 'المرجع'], ['status', 'الحالة'], ['created_at', 'التاريخ']]) : null, 'clock'); hp.style.marginTop = '16px'; box.appendChild(hp);
+    if (!hist.length) hp.appendChild(empty('لسه مفيش', 'card'));
+    hist.forEach(function (x) { var it = el('div', 'item'), g = el('div', 'grow'); g.appendChild(el('b', null, x.clinic)); g.appendChild(el('div', 't2', (PN[x.plan] || x.plan) + ' · ' + R.dateLong(x.created_at))); it.appendChild(g); it.appendChild(el('b', null, money(x.amount_egp))); var sv = PS[x.status] || [x.status, '']; it.appendChild(badge(sv[0], sv[1])); hp.appendChild(it); });
+  }
+
+  function billTotals(d) {
+    var tot = { collected: 0, cost: 0, paid: 0, unpaid: 0 };
+    (d.clinics || []).forEach(function (c) { tot.collected += c.collected; c.items.forEach(function (i) { tot.cost += i.amount; if (c.paid[i.kind]) tot.paid += i.amount; else tot.unpaid += i.amount; }); });
+    return tot;
+  }
+  function billsView(box, d) {
+    var cl = d.clinics || [], t = billTotals(d), mk = d.month;
+    var st = el('div', 'kpi-grid stagger'); box.appendChild(st);
+    st.appendChild(kpiCard(money(Math.round(t.unpaid)), 'لسه مدفعتوش', 'مصاريف الشهر اللي فاضلة', 'bell', { alert: t.unpaid > 0 }));
+    st.appendChild(kpiCard(money(Math.round(t.paid)), 'اتدفع', 'مصاريف علّمت عليها اتدفعت', 'card'));
+    st.appendChild(kpiCard(money(Math.round(t.cost)), 'إجمالي المصاريف', monthName(mk), 'chart'));
+    var note = el('p', 'muted', 'كل عيادة ليها مصاريفها لوحدها. دوس «اتدفعت» لما تدفع المبلغ، وارجع دوس «لسه» لو غلطت. الأرقام اللي عليها «تقدير» هتتحدث لوحدها لما البوت يسجّل الاستخدام الفعلي.'); note.style.margin = '14px 2px'; box.appendChild(note);
+    if (!cl.length) box.appendChild(empty('مفيش عيادات', 'clinic'));
+    cl.forEach(function (c) {
+      var sum = c.items.reduce(function (a, i) { return a + i.amount; }, 0), pd = c.items.filter(function (i) { return c.paid[i.kind]; }).length;
+      var p = panel(c.name, badge(pd === c.items.length ? 'كله اتدفع' : pd + ' من ' + c.items.length + ' اتدفع', pd === c.items.length ? 'ok' : 'warn'), 'clinic'); p.style.marginTop = '12px'; box.appendChild(p);
+      c.items.forEach(function (i) {
+        var done = !!c.paid[i.kind], it = el('div', 'item'); it.style.flexWrap = 'wrap'; var g = el('div', 'grow'); g.appendChild(el('b', null, i.label));
+        g.appendChild(el('div', 't2', i.note + (i.est ? ' · تقدير' : '') + (done ? ' · اتدفعت ' + R.dateLong(c.paid[i.kind].at) : '')));
+        it.appendChild(g); it.appendChild(el('b', null, money(Math.round(i.amount)))); it.appendChild(badge(done ? 'اتدفعت' : 'لسه', done ? 'ok' : 'warn'));
+        it.appendChild(btn(done ? 'رجّعها لسه' : 'اتدفعت ✓', function () { return rpc('admin_set_cost_paid', { p_clinic: c.id, p_month: mk, p_kind: i.kind, p_amount: i.amount, p_paid: !done }); }, done ? 'soft' : 'btn', done ? 'رجعت لسه.' : 'اتسجّلت اتدفعت.'));
+        p.appendChild(it);
+      });
+      var tt = el('div', 'item'); var gg = el('div', 'grow'); gg.appendChild(el('b', null, 'إجمالي مصاريف العيادة')); tt.appendChild(gg); tt.appendChild(el('b', null, money(Math.round(sum)))); p.appendChild(tt);
+    });
+    var sp = panel('أرقام الحساب', null, 'sparkles'); sp.style.marginTop = '16px'; box.appendChild(sp); var sb = el('div', 'panel-b'); sp.appendChild(sb);
+    var S = (D.costs && D.costs.settings) || {}, inp = {};
+    var F = [['fixed_monthly_egp', 'المصاريف الثابتة الشهرية كلها (ج)'], ['meta_msg_egp', 'تكلفة رسالة قالب ميتا (ج)'], ['ai_est_starter', 'تقدير توكنز الأساسية قبل ما يظهر الفعلي (ج)'], ['ai_est_pro', 'تقدير توكنز المتقدمة قبل ما يظهر الفعلي (ج)']];
+    F.forEach(function (f) { var dd = el('div', 'field'), lb = el('label', null, f[1]), i = el('input'); i.type = 'number'; i.step = 'any'; i.dir = 'ltr'; i.value = S[f[0]]; inp[f[0]] = i; dd.appendChild(lb); dd.appendChild(i); sb.appendChild(dd); });
+    sb.appendChild(btn('احفظ', function () { var o = {}; F.forEach(function (f) { o[f[0]] = Number(inp[f[0]].value); }); return rpc('admin_cost_settings_set', { p: o }); }, 'btn', 'اتحفظت.'));
+  }
+
+  function profitView(box, d) {
+    var cl = d.clinics || [], t = billTotals(d), profit = t.collected - t.cost;
+    var st = el('div', 'kpi-grid stagger'); box.appendChild(st);
+    st.appendChild(kpiCard(money(Math.round(t.collected)), 'اتحصّل من العيادات', monthName(d.month), 'card'));
+    st.appendChild(kpiCard(money(Math.round(t.cost)), 'مصاريف الشهر', 'توكنز وميتا وثابتة', 'chart'));
+    st.appendChild(kpiCard(money(Math.round(profit)), 'ربحك', 'المحصّل ناقص المصاريف', 'sparkles', { alert: profit < 0 }));
+    var p = panel('ربح كل عيادة', null, 'clinic'); p.style.marginTop = '16px'; box.appendChild(p);
+    if (!cl.length) p.appendChild(empty('مفيش عيادات', 'clinic'));
+    cl.forEach(function (c) {
+      var cost = c.items.reduce(function (a, i) { return a + i.amount; }, 0), pr = c.collected - cost;
+      var it = el('div', 'item'); it.style.flexWrap = 'wrap'; var g = el('div', 'grow'); g.appendChild(el('b', null, c.name));
+      g.appendChild(el('div', 't2', 'دفعت: ' + money(Math.round(c.collected))));
+      g.appendChild(el('div', 't2', 'مصاريفها: ' + money(Math.round(cost))));
+      it.appendChild(g); var r = el('div'); r.style.textAlign = 'end'; r.appendChild(badge((pr >= 0 ? 'ربح ' : 'خسارة ') + money(Math.abs(Math.round(pr))), pr >= 0 ? 'ok' : 'bad')); it.appendChild(r);
+      it.addEventListener('click', function () { location.hash = '#/clinics/' + c.id; }); p.appendChild(it);
+    });
+    var f = D.fin || { months: [] }, ms = f.months || [];
+    if (ms.length) { var bp = panel('المحصّل آخر 12 شهر', null, 'chart'); bp.style.marginTop = '16px'; box.appendChild(bp); var mx = Math.max.apply(null, ms.map(function (m) { return m.revenue; }).concat([1])), gr = el('div', 'bars'); bp.appendChild(gr); ms.forEach(function (m) { var r = el('div', 'bar-row'); r.appendChild(el('span', null, m.m)); var tr = el('div', 'tr'), i = el('i'); i.style.width = Math.round(m.revenue / mx * 100) + '%'; tr.appendChild(i); r.appendChild(tr); r.appendChild(el('b', null, money(m.revenue))); gr.appendChild(r); }); }
+  }
+
 
   (async function () {
     var s = await sb.auth.getSession();
