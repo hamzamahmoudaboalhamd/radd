@@ -7,7 +7,7 @@ self.addEventListener('fetch', e => {
   e.respondWith(
     fetch(e.request).then(r => {
       const copy = r.clone();
-      caches.open('radd-v7').then(c => c.put(e.request, copy)).catch(() => {});
+      caches.open('radd-v8').then(c => c.put(e.request, copy)).catch(() => {});
       return r;
     }).catch(() => caches.match(e.request))
   );
