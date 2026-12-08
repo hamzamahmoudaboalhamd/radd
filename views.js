@@ -41,6 +41,9 @@
   function avatar(n, cls) { return el('span', 'avatar' + (cls ? ' ' + cls : ''), R.initial(n)); }
   function waLink(phone) { return 'https://wa.me/' + String(phone).replace(/\D/g, ''); }
   function live(a) { return a.status !== 'cancelled'; }
+  function priceOf(name) { var sv = (R.state.services || []).filter(function (x) { return x.name === name; })[0]; return sv && sv.price_egp ? Number(sv.price_egp) : 0; }
+  function egp(n) { return Math.round(n).toLocaleString('en-US') + ' ج'; }
+  function apptState(a) { return a.status === 'cancelled' ? ['ملغي', 'bad'] : a.status === 'done' ? ['حضر', 'ok'] : a.status === 'no_show' ? ['ما حضرش', 'bad'] : ['مؤكد', 'ok']; }
   function toMin(t) { var p = String(t).split(':'); return (+p[0]) * 60 + (+p[1]); }
   function cairoMin(iso) { return toMin(R.hm(iso)); }
 
@@ -89,7 +92,7 @@
     ph.style.textAlign = 'start';
     g.appendChild(ph);
     top.appendChild(g);
-    top.appendChild(live(a) ? badge('مؤكد', 'ok') : badge('ملغي', 'bad'));
+    var as0 = apptState(a); top.appendChild(badge(as0[0], as0[1]));
     body.appendChild(top);
 
     var info = el('section', 'panel');
@@ -117,6 +120,18 @@
     wa.href = waLink(a.patient_phone); wa.target = '_blank'; wa.rel = 'noopener';
     foot.push(wa);
 
+    if (live(a) && new Date(a.starts_at).getTime() <= Date.now() + 36e5) {
+      [['done', 'حضر ✓', 'btn sm'], ['no_show', 'ما حضرش', 'btn danger sm']].forEach(function (x) {
+        if (a.status === x[0]) return;
+        var ab = el('button', x[2], x[1]); ab.type = 'button';
+        ab.addEventListener('click', async function () {
+          ab.disabled = true;
+          try { await R.update('appointments', { id: a.id, clinic_id: st.clinicId }, { status: x[0] }); R.closeModal(); await R.loadLive(); R.rerender(); R.toast(x[0] === 'done' ? 'اتسجّل إنه حضر.' : 'اتسجّل إنه ما حضرش.'); }
+          catch (e) { R.toast(R.err(e)); ab.disabled = false; }
+        });
+        foot.push(ab);
+      });
+    }
     if (live(a)) {
       var armed = false;
       var cb = el('button', 'btn danger sm', 'إلغاء الحجز');
@@ -196,6 +211,26 @@
     illu.src = 'assets/clinic-hero.jpg'; illu.alt = 'عيادة ذكية';
     hero.appendChild(illu);
     box.appendChild(hero);
+
+    var impBox = el('div'); box.appendChild(impBox);
+    (function () {
+      var mStart = new Date(R.dayKey(Date.now()).slice(0, 8) + '01T00:00:00+02:00').toISOString();
+      Promise.all([
+        R.sb.from('appointments').select('service,source,status').eq('clinic_id', st.clinicId).gte('created_at', mStart).limit(2000),
+        R.sb.from('conversations').select('needs_attention,human_takeover').eq('clinic_id', st.clinicId).gte('last_message_at', mStart).limit(2000)
+      ]).then(function (res) {
+        if (!R.$('view') || !R.$('view').contains(impBox)) return;
+        var ap = (res[0].data || []).filter(function (a) { return a.status !== 'cancelled' && a.source !== 'manual' && a.source !== 'app'; });
+        var cv = res[1].data || [], handled = cv.filter(function (x) { return !x.needs_attention && !x.human_takeover; }).length;
+        var rev = ap.reduce(function (t, a) { return t + priceOf(a.service); }, 0), hrs = Math.round(handled * 5 / 6) / 10;
+        var p = panel('البوت عمل إيه الشهر ده', null, 'sparkles'); p.style.margin = '18px 0 0'; impBox.appendChild(p);
+        var g = el('div', 'kpi-grid'); g.style.padding = '14px'; p.appendChild(g);
+        g.appendChild(kpiCard(ap.length, 'حجوزات بالبوت', 'مواعيد حجزها لوحده', 'cal'));
+        g.appendChild(kpiCard(egp(rev), 'قيمة الحجوزات', 'حسب أسعار الخدمات', 'chart'));
+        g.appendChild(kpiCard(handled, 'محادثات خلّصها', 'من غير تدخل من الفريق', 'chat'));
+        g.appendChild(kpiCard(hrs, 'ساعات استقبال', 'وفّرها (تقدير 5 دقايق للمحادثة)', 'clock'));
+      }).catch(function () {});
+    })();
 
     var kpis = el('div', 'kpi-grid stagger');
     kpis.appendChild(kpiCard(td.length, 'النهارده', td.length ? (tdDone + ' مكتمل · ' + (td.length - tdDone) + ' متبقي') : 'لا توجد مواعيد اليوم', 'cal', { href: '#/appts' }));
@@ -526,6 +561,30 @@
       kpis.appendChild(kpiCard(attnCount, 'يحتاجون متابعة', 'محادثات بانتظار رد الفريق', 'bell', { alert: attnCount > 0 }));
       holder.appendChild(kpis);
 
+      var lapsedDays = 90, lpHost = el('div'); holder.appendChild(lpHost);
+      function paintLapsed() {
+        R.clear(lpHost); var nowT = Date.now(), cut = nowT - lapsedDays * 864e5;
+        var rows = list.map(function (q) {
+          var vs = q.appts.filter(function (a) { return a.status !== 'cancelled' && a.status !== 'no_show'; });
+          var fut = vs.some(function (a) { return new Date(a.starts_at).getTime() > nowT; });
+          var past = vs.filter(function (a) { return new Date(a.starts_at).getTime() <= nowT; }).sort(function (a, b) { return new Date(b.starts_at) - new Date(a.starts_at); });
+          return { q: q, fut: fut, last: past[0] || null, n: past.length };
+        }).filter(function (r) { return !r.fut && r.last && new Date(r.last.starts_at).getTime() < cut; }).sort(function (a, b) { return new Date(a.last.starts_at) - new Date(b.last.starts_at); });
+        var seg = el('div', 'seg');
+        [[90, '3 شهور'], [180, '6 شهور']].forEach(function (o) { var b = el('button', null, o[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(o[0] === lapsedDays)); b.addEventListener('click', function () { lapsedDays = o[0]; paintLapsed(); }); seg.appendChild(b); });
+        var lp = panel('مرضى انقطعوا', seg, 'users'); lp.style.marginTop = '18px'; lpHost.appendChild(lp);
+        if (!rows.length) lp.appendChild(empty('مفيش مرضى منقطعين المدة دي', 'اللي زاروا قبل كده ومالهمش ميعاد جاي هيظهروا هنا.', 'users'));
+        rows.slice(0, 40).forEach(function (r) {
+          var it = el('div', 'item'); it.style.flexWrap = 'wrap'; var g = el('div', 'grow');
+          g.appendChild(el('b', null, r.q.name || ('+' + r.q.phone)));
+          g.appendChild(el('div', 'muted small', 'آخر زيارة ' + R.dateLong(r.last.starts_at) + (r.last.service ? ' · ' + r.last.service : '') + ' · ' + r.n + ' زيارة')); it.appendChild(g);
+          var msg = 'أهلاً' + (r.q.name ? ' ' + r.q.name : '') + '، معاك ' + ((R.state.clinic || {}).name || 'العيادة') + '. وحشتنا زيارتك، تحب نحجزلك ميعاد؟';
+          var wa = el('a', 'btn soft sm', 'ابعتله واتساب'); wa.href = waLink(r.q.phone) + '?text=' + encodeURIComponent(msg); wa.target = '_blank'; wa.rel = 'noopener'; it.appendChild(wa);
+          lp.appendChild(it);
+        });
+      }
+      paintLapsed();
+
       var p = panel('سجل المرضى', badge(String(list.length), 'brand'), 'users');
       p.style.marginTop = '18px';
       holder.appendChild(p);
@@ -743,6 +802,33 @@
       mg.appendChild(ma); mi.appendChild(mg); ls.appendChild(mi);
     }
 
+    // booking poster
+    (function () {
+      var pp = panel('بوستر الحجز', null, 'chat'); Rr.appendChild(pp); var pb = el('div', 'panel-b stack'); pp.appendChild(pb);
+      if (!c.wa_phone_id) { pb.appendChild(el('p', 'muted', 'هيظهر هنا بعد ما رقم الواتساب يتربط، وفيه QR يفتح محادثة البوت.')); return; }
+      pb.appendChild(el('p', 'muted', 'بوستر للطباعة على مكتب الاستقبال. المريض يمسح الكود فيفتح محادثة مع بوت العيادة ويحجز.'));
+      var pbtn = el('button', 'btn sm', 'افتح البوستر للطباعة'); pbtn.type = 'button'; pb.appendChild(pbtn);
+      pbtn.addEventListener('click', async function () {
+        pbtn.disabled = true;
+        try {
+          var r = await R.sb.from('wa_requests').select('phone').eq('clinic_id', st.clinicId).eq('status', 'connected').order('created_at', { ascending: false }).limit(1);
+          var num = r.data && r.data[0] && String(r.data[0].phone || '').replace(/\D/g, '');
+          if (num && num.charAt(0) === '0') num = '20' + num.slice(1);
+          if (!num) { R.toast('رقم البوت لسه مش متسجّل. كلّم الدعم.'); pbtn.disabled = false; return; }
+          if (!window.qrcode) await new Promise(function (ok, no) { var sc = document.createElement('script'); sc.src = 'assets/qrcode.js'; sc.onload = ok; sc.onerror = no; document.head.appendChild(sc); });
+          var url = 'https://wa.me/' + num + '?text=' + encodeURIComponent('أهلاً، عايز أحجز ميعاد');
+          var q = window.qrcode(0, 'M'); q.addData(url); q.make();
+          var svg = q.createSvgTag({ cellSize: 10, margin: 0, scalable: true });
+          var esc = function (t) { return String(t).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); };
+          var w = window.open('', '_blank');
+          if (!w) { R.toast('المتصفح منع النافذة. اسمح بالنوافذ المنبثقة.'); pbtn.disabled = false; return; }
+          w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بوستر الحجز</title><style>body{font-family:Tahoma,Arial,sans-serif;text-align:center;margin:0;padding:48px 32px;color:#0a2e2a}h1{font-size:44px;margin:0 0 8px}h2{font-size:28px;margin:0 0 32px;font-weight:600}.qr{width:380px;height:380px;margin:0 auto 24px}.qr svg{width:100%;height:100%}p{font-size:24px;margin:8px 0}.n{direction:ltr;font-size:26px;font-weight:700;margin-top:18px}.f{margin-top:40px;font-size:16px;color:#5b706c}@media print{button{display:none}}</style></head><body><h1>' + esc(c.name || '') + '</h1><h2>احجز موعدك على واتساب</h2><div class="qr">' + svg + '</div><p>امسح الكود بكاميرا التليفون</p><p>وابعت رسالة، والمساعدة ' + esc(c.bot_name || 'سلمى') + ' هتحجزلك في ثواني</p><div class="n">+' + num + '</div><div class="f">مدعوم من رَدّ</div><button onclick="print()" style="margin-top:28px;font-size:18px;padding:10px 24px">اطبع</button></body></html>');
+          w.document.close();
+        } catch (e) { R.toast('مقدرناش نفتح البوستر.'); }
+        pbtn.disabled = false;
+      });
+    })();
+
     // WhatsApp connection panel
     var wp = panel('واتساب العيادة', badge(c.wa_phone_id ? 'مربوط' : 'غير مربوط', c.wa_phone_id ? 'ok' : 'warn'), 'chat'); Rr.appendChild(wp);
     var wb = el('div', 'panel-b stack'); wp.appendChild(wb);
@@ -932,6 +1018,16 @@
       var dp = panel('أكتر الأيام ازدحامًا', null, 'cal'); L.appendChild(dp);
       if (!ok.length) dp.appendChild(empty('مفيش بيانات كفاية لسه.', null, 'cal'));
       else barRows(dp, NM.map(function (n, i) { return [n, days[i] || 0]; }).sort(function (a, b) { return b[1] - a[1]; }).slice(0, 7));
+
+      var done = ok.filter(function (a) { return a.status === 'done'; }), ns = ok.filter(function (a) { return a.status === 'no_show'; });
+      var atp = panel('الحضور والغياب (آخر 30 يوم)', null, 'users'); Rr.appendChild(atp);
+      if (!done.length && !ns.length) atp.appendChild(empty('لسه مفيش بيانات.', 'افتح أي حجز عدّى ميعاده ودوس «حضر» أو «ما حضرش» عشان تظهر هنا.', 'users'));
+      else {
+        var lost = ns.reduce(function (t, a) { return t + priceOf(a.service); }, 0), rate = Math.round(ns.length / (done.length + ns.length) * 100);
+        var ab2 = el('div', 'panel-b stack'); atp.appendChild(ab2);
+        ab2.appendChild(el('div', null, 'حضروا: ' + done.length + ' · ما حضروش: ' + ns.length));
+        ab2.appendChild(el('div', 'muted', 'نسبة الغياب ' + rate + '%' + (lost ? ' · إيراد ضايع تقريبي ' + egp(lost) : '')));
+      }
 
       var bp = panel('كفاءة الرد الآلي', null, 'sparkles'); Rr.appendChild(bp);
       var bb = el('div', 'panel-b'); bb.style.cssText = 'display:flex;align-items:center;gap:20px;flex-wrap:wrap';
