@@ -1154,18 +1154,6 @@
       var rs = el('p', 'muted small'); rb2.appendChild(rs);
       R.sb.rpc('referral_stats', { p_clinic: st.clinicId }).then(function (r) { if (r.data) rs.textContent = r.data.signed_up + ' عيادة سجّلت من رابطك، و' + r.data.rewarded + ' اشتركت.' + (st.clinic.referral_discount_pct ? ' خصمك الحالي ' + st.clinic.referral_discount_pct + '%.' : ''); });
     }
-    if (st.role !== 'staff') {
-      var fp = panel('المتابعة والاستشارة', null, 'cal'); L.appendChild(fp); var fbd = el('div', 'panel-b stack'); fp.appendChild(fbd);
-      fbd.appendChild(el('p', 'hint', 'لو العيادة بتقدّم استشارة مجانية بعد الكشف، اكتب عدد الأيام. البوت هيقول للمريض إنها مجانية جوه المدة دي. سيبها فاضية لو مفيش، وساعتها البوت مش هيتكلم عن السعر.'));
-      var fd2 = el('div', 'field'), fl = el('label', null, 'مدة الاستشارة المجانية (بالأيام)'), fi = el('input'); fi.type = 'number'; fi.min = 1; fi.max = 90; fi.dir = 'ltr'; fi.placeholder = 'مثلاً 14'; fi.value = (st.clinic && st.clinic.followup_free_days) || '';
-      fd2.appendChild(fl); fd2.appendChild(fi); fbd.appendChild(fd2);
-      var fsv = el('button', 'btn', 'احفظ'); fsv.type = 'button'; fbd.appendChild(fsv);
-      fsv.addEventListener('click', async function () {
-        var v = fi.value === '' ? null : Math.max(1, Math.min(90, parseInt(fi.value, 10) || 0)) || null; fsv.disabled = true;
-        try { await R.update('clinics', { id: st.clinicId }, { followup_free_days: v }); st.clinic.followup_free_days = v; R.toast('اتحفظت.'); } catch (e) { R.toast(R.err(e)); }
-        fsv.disabled = false;
-      });
-    }
     var ap = panel('المظهر واللغة', null, 'gear'); L.appendChild(ap);
     var curT = 'auto'; try { curT = localStorage.getItem('radd_theme') || 'auto'; } catch (e) {}
     ap.appendChild(segGroup('الثيم', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'داكن']], curT, function (t) {
