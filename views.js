@@ -237,7 +237,7 @@
     hero.appendChild(hText);
 
     var illu = el('img', 'hero-illu');
-    illu.src = 'assets/clinic-hero.jpg'; illu.alt = 'عيادة ذكية';
+    illu.src = 'assets/clinic-hero.webp'; illu.alt = 'عيادة ذكية';
     hero.appendChild(illu);
     box.appendChild(hero);
 
@@ -765,7 +765,7 @@
     hero.appendChild(ht);
 
     var teamImg = el('img', 'hero-illu');
-    teamImg.src = 'assets/medical-team.jpg'; teamImg.alt = 'فريق أطباء العيادة';
+    teamImg.src = 'assets/medical-team.webp'; teamImg.alt = 'فريق أطباء العيادة';
     hero.appendChild(teamImg);
     box.appendChild(hero);
 
@@ -875,8 +875,8 @@
           var esc = function (t) { return String(t).replace(/[&<>"]/g, function (m) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[m]; }); };
           var w = window.open('', '_blank');
           if (!w) { R.toast('المتصفح منع النافذة. اسمح بالنوافذ المنبثقة.'); pbtn.disabled = false; return; }
-          w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بوستر الحجز</title><style>body{font-family:Tahoma,Arial,sans-serif;text-align:center;margin:0;padding:48px 32px;color:#0a2e2a}h1{font-size:44px;margin:0 0 8px}h2{font-size:28px;margin:0 0 32px;font-weight:600}.qr{width:380px;height:380px;margin:0 auto 24px}.qr svg{width:100%;height:100%}p{font-size:24px;margin:8px 0}.n{direction:ltr;font-size:26px;font-weight:700;margin-top:18px}.f{margin-top:40px;font-size:16px;color:#5b706c}@media print{button{display:none}}</style></head><body><h1>' + esc(c.name || '') + '</h1><h2>احجز موعدك على واتساب</h2><div class="qr">' + svg + '</div><p>امسح الكود بكاميرا التليفون</p><p>وابعت رسالة، والمساعدة ' + esc(c.bot_name || 'سلمى') + ' هتحجزلك في ثواني</p><div class="n">+' + num + '</div><div class="f">مدعوم من رَدّ</div><button onclick="print()" style="margin-top:28px;font-size:18px;padding:10px 24px">اطبع</button></body></html>');
-          w.document.close();
+          w.document.write('<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><title>بوستر الحجز</title><style>body{font-family:Tahoma,Arial,sans-serif;text-align:center;margin:0;padding:48px 32px;color:#0a2e2a}h1{font-size:44px;margin:0 0 8px}h2{font-size:28px;margin:0 0 32px;font-weight:600}.qr{width:380px;height:380px;margin:0 auto 24px}.qr svg{width:100%;height:100%}p{font-size:24px;margin:8px 0}.n{direction:ltr;font-size:26px;font-weight:700;margin-top:18px}.f{margin-top:40px;font-size:16px;color:#5b706c}@media print{button{display:none}}</style></head><body><h1>' + esc(c.name || '') + '</h1><h2>احجز موعدك على واتساب</h2><div class="qr">' + svg + '</div><p>امسح الكود بكاميرا التليفون</p><p>وابعت رسالة، والمساعدة ' + esc(c.bot_name || 'سلمى') + ' هتحجزلك في ثواني</p><div class="n">+' + num + '</div><div class="f">مدعوم من رَدّ</div><button id="pb" style="margin-top:28px;font-size:18px;padding:10px 24px">اطبع</button></body></html>');
+          w.document.close(); var pb = w.document.getElementById('pb'); if (pb) pb.addEventListener('click', function () { w.print(); });
         } catch (e) { R.toast('مقدرناش نفتح البوستر.'); }
         pbtn.disabled = false;
       });
@@ -917,8 +917,8 @@
     var no = 'RD-' + String(p.id).padStart(5, '0'), dt = R.dateLong(p.confirmed_at || p.created_at);
     var rows = [['رقم الإيصال', no], ['التاريخ', dt], ['العيادة', c.name], ['الخدمة', 'اشتراك رَدّ — ' + (p.months === 12 ? 'سنة' : p.months + (p.months === 1 ? ' شهر' : ' شهور'))], ['طريقة الدفع', 'إنستاباي'], ['المرجع', p.reference || '—']];
     w.document.write('<!doctype html><html lang="ar" dir="rtl"><meta charset="utf-8"><title>' + no + '</title><style>body{font-family:system-ui,Tahoma,sans-serif;max-width:560px;margin:32px auto;padding:0 20px;color:#0b1f1c}h1{font-size:26px;margin:0;color:#0f766e}small{color:#5b6b67}table{width:100%;border-collapse:collapse;margin:24px 0}td{padding:10px 0;border-bottom:1px solid #dbe4e1}td:first-child{color:#5b6b67;width:38%}.t{font-size:22px;font-weight:700;display:flex;justify-content:space-between;padding:14px 0}button{margin-top:20px;padding:10px 18px;font:inherit}@media print{button{display:none}}</style><h1>رَدّ</h1><small>إيصال دفع</small><table>' +
-      rows.map(function (r) { return '<tr><td>' + x(r[0]) + '</td><td>' + x(r[1]) + '</td></tr>'; }).join('') + '</table><div class="t"><span>المبلغ المدفوع</span><span>' + x(p.amount_egp) + ' جنيه</span></div><button onclick="print()">طباعة / حفظ PDF</button></html>');
-    w.document.close();
+      rows.map(function (r) { return '<tr><td>' + x(r[0]) + '</td><td>' + x(r[1]) + '</td></tr>'; }).join('') + '</table><div class="t"><span>المبلغ المدفوع</span><span>' + x(p.amount_egp) + ' جنيه</span></div><button id="pb">طباعة / حفظ PDF</button></html>');
+    w.document.close(); var pb = w.document.getElementById('pb'); if (pb) pb.addEventListener('click', function () { w.print(); });
   }
   V.billing = { title: 'الاشتراك', render: function (box) {
     var st = R.state, c = st.clinic; box.appendChild(pageH('الاشتراك', 'مدة الاشتراك وسجل الدفع.'));

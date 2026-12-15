@@ -92,7 +92,7 @@
     var m = el('div'); brand.appendChild(m);
     m.appendChild(el('h2', null, 'كل العيادات في مكان واحد.'));
     m.appendChild(el('p', null, 'الاشتراكات، طلبات الربط، والمدفوعات.'));
-    var art = el('img', 'auth-art'); art.src = 'assets/clinic-hero.jpg'; art.alt = 'لوحة إدارة رَدّ'; m.appendChild(art);
+    var art = el('img', 'auth-art'); art.src = 'assets/clinic-hero.webp'; art.alt = 'لوحة إدارة رَدّ'; m.appendChild(art);
     brand.appendChild(el('div'));
 
     var f = el('form'); f.style.marginTop = '22px'; main.appendChild(f);

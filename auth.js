@@ -46,7 +46,7 @@
     mid.appendChild(el('h2', null, 'العيادة قفلت. رَدّ لسه بيردّ.'));
     mid.appendChild(el('p', null, 'موظف استقبال ذكي على واتساب عيادتك. بيرد على المرضى ويحجز المواعيد على مدار الساعة.'));
     var art = el('img', 'auth-art');
-    art.src = 'assets/clinic-hero.jpg';
+    art.src = 'assets/clinic-hero.webp';
     art.alt = 'عيادة حديثة متصلة بنظام رَدّ';
     art.loading = 'eager';
     mid.appendChild(art);
