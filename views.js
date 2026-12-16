@@ -1146,9 +1146,9 @@
       });
     }
     if (st.role !== 'staff' && st.clinic && st.clinic.referral_code) {
-      var rp = panel('ادعُ عيادة واحصل على خصم 15%', null, 'sparkles'); Rr.appendChild(rp); var rb2 = el('div', 'panel-b stack'); rp.appendChild(rb2);
-      rb2.appendChild(el('p', 'hint', 'ابعت الرابط لأي عيادة. لما تشترك، بتاخد خصم 15% على دفعتك الجاية (لحد 45%).'));
-      var link = location.origin + location.pathname.replace(/[^/]*$/, '') + 'index.html?ref=' + st.clinic.referral_code;
+      var rp = panel('ادعُ عيادة واحصل على خصم 10%', null, 'sparkles'); Rr.appendChild(rp); var rb2 = el('div', 'panel-b stack'); rp.appendChild(rb2);
+      rb2.appendChild(el('p', 'hint', 'ابعت الرابط لأي عيادة. لما تشترك، بتاخد خصم 10% على دفعتك الجاية (لحد 40%).'));
+      var link = location.origin + '/?ref=' + st.clinic.referral_code;
       var lr = el('div', 'copyrow'); var lc = el('code', null, link); lc.dir = 'ltr'; lc.style.overflowWrap = 'anywhere'; lr.appendChild(lc);
       var lb = el('button', 'btn ghost sm', 'نسخ'); lb.type = 'button'; lb.addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function () { R.toast('اتنسخ.'); }, function () { R.toast('انسخه يدوي.'); }); }); lr.appendChild(lb); rb2.appendChild(lr);
       var rs = el('p', 'muted small'); rb2.appendChild(rs);
