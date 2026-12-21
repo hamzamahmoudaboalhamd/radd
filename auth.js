@@ -13,12 +13,12 @@
       var tg = el('button', 'pw-toggle');
       tg.type = 'button';
       tg.setAttribute('aria-label', 'إظهار كلمة السر');
-      tg.appendChild(R.icon('eye'));
+      tg.appendChild(R.icon('eyeOff'));
       tg.addEventListener('click', function () {
         var show = input.type === 'password';
         input.type = show ? 'text' : 'password';
         R.clear(tg);
-        tg.appendChild(R.icon(show ? 'eyeOff' : 'eye'));
+        tg.appendChild(R.icon(show ? 'eye' : 'eyeOff'));
         tg.setAttribute('aria-label', show ? 'إخفاء كلمة السر' : 'إظهار كلمة السر');
       });
       wrap.appendChild(tg);

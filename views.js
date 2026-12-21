@@ -157,6 +157,11 @@
       });
     }
     if (live(a)) {
+      var rb = el('button', 'btn soft sm', 'غيّر الميعاد'); rb.type = 'button';
+      rb.addEventListener('click', function () { R.closeModal(); setTimeout(function () { R.x.openResched(a); }, 60); });
+      foot.push(rb);
+    }
+    if (live(a)) {
       var fb = el('button', 'btn soft sm', 'حدّد متابعة'); fb.type = 'button';
       fb.addEventListener('click', function () { R.closeModal(); setTimeout(function () { openFollowupModal(a); }, 60); });
       foot.push(fb);
@@ -244,13 +249,14 @@
     var fuBox = el('div'); box.appendChild(fuBox);
     (function () {
       var todayK = R.dayKey(Date.now());
-      R.sb.from('followups').select('id,patient_phone,patient_name,due_date,note').eq('clinic_id', st.clinicId).eq('status', 'pending').lte('due_date', addDays(todayK, 7)).order('due_date', { ascending: true }).limit(50).then(function (r) {
+      R.sb.from('followups').select('id,patient_phone,patient_name,due_date,note,reminded_at').eq('clinic_id', st.clinicId).eq('status', 'pending').lte('due_date', addDays(todayK, 7)).order('due_date', { ascending: true }).limit(50).then(function (r) {
         if (!R.$('view') || !R.$('view').contains(fuBox) || !r.data || !r.data.length) return;
         var p = panel('متابعات مستحقة', badge(String(r.data.length), 'brand'), 'bell'); p.style.margin = '18px 0 0'; fuBox.appendChild(p);
         r.data.forEach(function (f) {
           var diff = Math.round((new Date(f.due_date + 'T12:00:00Z') - new Date(todayK + 'T12:00:00Z')) / 864e5);
           var it = el('div', 'item'); it.style.flexWrap = 'wrap'; var g = el('div', 'grow'); g.appendChild(el('b', null, f.patient_name || ('+' + f.patient_phone)));
           g.appendChild(el('div', 'muted small', (f.note ? f.note + ' · ' : '') + R.dateLong(f.due_date + 'T12:00:00Z'))); it.appendChild(g);
+          if (f.reminded_at) it.appendChild(badge('اتبعتله رسالة تلقائية', 'brand'));
           it.appendChild(badge(diff < 0 ? 'متأخر ' + (-diff) + ' يوم' : diff === 0 ? 'النهارده' : 'بعد ' + diff + ' يوم', diff < 0 ? 'bad' : diff <= 2 ? 'warn' : 'ok'));
           var w = el('div'); w.style.cssText = 'display:flex;gap:8px;width:100%;flex-wrap:wrap';
           var msg = 'أهلاً' + (f.patient_name ? ' ' + f.patient_name : '') + '، معاك ' + (c.name || 'العيادة') + '. الدكتور طلب منك متابعة' + (f.note ? ' (' + f.note + ')' : '') + ' حوالي ' + R.dateLong(f.due_date + 'T12:00:00Z') + '. تحب نحجزلك ميعاد؟';
@@ -423,11 +429,12 @@
     var pAppts = st.appts.filter(function (a) { return a.patient_phone === cv.phone; });
     if (pAppts.length) h.appendChild(badge(pAppts.length + ' حجز', 'brand'));
     if (cv.human_takeover) h.appendChild(badge('انت اللي بترد', 'brand'));
+    var bkb = el('button', 'btn soft xs', 'احجزله'); bkb.type = 'button'; bkb.addEventListener('click', function () { R.x.openBook({ name: cv.patient_name || '', phone: '+' + cv.phone }); }); h.appendChild(bkb);
     cp.appendChild(h);
 
     var ms = el('div', 'msgs scroll'); cp.appendChild(ms);
     var hist = parseHist(cv.history); if (!hist.length) ms.appendChild(empty('مفيش رسايل محفوظة', null, 'chat'));
-    hist.forEach(function (m) { ms.appendChild(el('div', 'bubble ' + (m.role === 'user' ? 'in' : 'out'), String(m.content || ''))); });
+    hist.forEach(function (m) { var bb = el('div', 'bubble ' + (m.role === 'user' ? 'in' : 'out')); if (m.media) { bb.appendChild(R.x.mediaNode(m.media)); if (m.content && !/^\[(مرفق|صورة|ملف|رسالة صوتية|فيديو)\]$/.test(m.content)) bb.appendChild(el('div', null, String(m.content))); } else bb.textContent = String(m.content || ''); ms.appendChild(bb); });
     setTimeout(function () { ms.scrollTop = ms.scrollHeight; }, 0);
 
     var f = el('div', 'chat-f'); cp.appendChild(f);
@@ -448,7 +455,23 @@
       var cm = el('form', 'chat-f'); cm.style.alignItems = 'flex-end';
       var ta = el('textarea'); ta.rows = 2; ta.maxLength = 1500; ta.placeholder = 'اكتب ردك للمريض…'; ta.setAttribute('aria-label', 'رسالة'); ta.style.flex = '1'; ta.style.minWidth = '0'; ta.style.minHeight = '54px';
       var sd = el('button', 'btn sm', 'إرسال'); sd.type = 'submit'; sd.disabled = true; sd.appendChild(R.icon('send'));
-      cm.appendChild(ta); cm.appendChild(sd);
+      var fi = el('input'); fi.type = 'file'; fi.accept = 'image/jpeg,image/png,image/webp,application/pdf'; fi.style.display = 'none';
+      var at = el('button', 'btn ghost sm', 'مرفق'); at.type = 'button'; at.setAttribute('aria-label', 'إرفاق صورة أو ملف'); at.appendChild(R.icon('plus'));
+      at.addEventListener('click', function () { fi.click(); });
+      fi.addEventListener('change', async function () {
+        var file = fi.files && fi.files[0]; fi.value = ''; if (!file || sending) return;
+        sending = true; sd.disabled = true; at.disabled = true; R.toast('بنرفع المرفق…');
+        try {
+          var oid = await R.x.sendMedia(cv.phone, file, ta.value.trim()); ta.value = '';
+          var tries = 0; (function pl() { setTimeout(async function () {
+            var r = await R.sb.from('outbox').select('status').eq('id', oid).single(); tries++;
+            if (r.data && r.data.status === 'sent') { R.toast('اتبعتت.'); await R.loadLive(); R.rerender(); }
+            else if (r.data && r.data.status === 'failed') { R.toast('المرفق ماتبعتش. جرب من واتساب.'); sending = false; at.disabled = false; sd.disabled = !ta.value.trim(); }
+            else if (tries < 12) pl(); else { sending = false; at.disabled = false; sd.disabled = !ta.value.trim(); }
+          }, 1500); })();
+        } catch (e) { R.toast(/10 ميجا|مش مدعوم/.test(e.message || '') ? e.message : 'مقدرناش نبعت المرفق. جرب تاني.'); sending = false; at.disabled = false; sd.disabled = !ta.value.trim(); }
+      });
+      cm.appendChild(at); cm.appendChild(fi); cm.appendChild(ta); cm.appendChild(sd);
       var sending = false; ta.addEventListener('input', function () { sd.disabled = sending || !ta.value.trim(); });
       ta.addEventListener('keydown', function (e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!sd.disabled) cm.requestSubmit(); } });
       if (!fresh) { var wn = el('p', 'hint', 'عدّت 24 ساعة من آخر رسالة. ممكن الإرسال يفشل. استخدم زرار واتساب فوق لو حصل كده.'); wn.style.width = '100%'; cm.appendChild(wn); }
@@ -480,7 +503,8 @@
       var b = el('button', null, v[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(apView === v[0]));
       b.addEventListener('click', function () { apView = v[0]; R.rerender(); }); seg.appendChild(b);
     });
-    box.appendChild(pageH('الحجوزات', 'المواعيد اللي البوت حجزها.', [seg, refreshBtn()]));
+    var nbk = el('button', 'btn sm', 'حجز جديد'); nbk.type = 'button'; nbk.addEventListener('click', function () { R.x.openBook({ date: selDay }); });
+    box.appendChild(pageH('الحجوزات', 'المواعيد اللي البوت حجزها، وتقدر تضيف حجز بنفسك.', [seg, nbk, refreshBtn()]));
 
     var keys = []; for (var i = 0; i < 14; i++) keys.push(R.dayKey(Date.now() + i * 864e5));
     if (!selDay || keys.indexOf(selDay) < 0) selDay = keys[0];
@@ -1118,6 +1142,8 @@
   V.settings = { title: 'الإعدادات', render: function (box) {
     var st = R.state; box.appendChild(pageH('الإعدادات', 'تفضيلات النظام، الفريق، والبيانات.'));
     var cols = el('div', 'cols even'); box.appendChild(cols); var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
+    L.appendChild(R.x.pushPanel(panel));
+    if (st.role !== 'staff') L.appendChild(R.x.followupPanel(panel));
     if (st.role !== 'staff') {
       var tp = panel('الفريق', null, 'users'); Rr.appendChild(tp); var tb = el('div', 'panel-b stack'); tp.appendChild(tb);
       tb.appendChild(el('p', 'hint', 'ضيف موظفين يتابعوا المحادثات والحجوزات من غير ما يشوفوا الاشتراك أو بيانات العيادة.'));
@@ -1155,9 +1181,9 @@
       R.sb.rpc('referral_stats', { p_clinic: st.clinicId }).then(function (r) { if (r.data) rs.textContent = r.data.signed_up + ' عيادة سجّلت من رابطك، و' + r.data.rewarded + ' اشتركت.' + (st.clinic.referral_discount_pct ? ' خصمك الحالي ' + st.clinic.referral_discount_pct + '%.' : ''); });
     }
     var ap = panel('المظهر واللغة', null, 'gear'); L.appendChild(ap);
-    var curT = 'auto'; try { curT = localStorage.getItem('radd_theme') || 'auto'; } catch (e) {}
+    var curT = 'light'; try { curT = localStorage.getItem('radd_theme') || 'light'; } catch (e) {}
     ap.appendChild(segGroup('الثيم', [['auto', 'تلقائي'], ['light', 'فاتح'], ['dark', 'داكن']], curT, function (t) {
-      try { if (t === 'auto') localStorage.removeItem('radd_theme'); else localStorage.setItem('radd_theme', t); } catch (e) {}
+      try { localStorage.setItem('radd_theme', t); } catch (e) {}
       if (t === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', t);
     }));
     ap.appendChild(segGroup('اللغة', [['ar', 'العربية'], ['en', 'English']], R.lang, function (l) { if (l !== R.lang) R.setLang(l); }));

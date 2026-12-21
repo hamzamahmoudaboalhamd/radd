@@ -1655,3 +1655,8 @@ html[dir="rtl"] .item.on { box-shadow: inset -3px 0 0 var(--brand); }
   .acct-t small { color: var(--pine-muted); }
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .side .logo { color: #fff; } }
+
+.media-box { display: flex; flex-direction: column; gap: 6px; min-width: 120px; }
+.media-img { max-width: 260px; max-height: 320px; width: 100%; border-radius: 12px; cursor: zoom-in; display: block; object-fit: cover; }
+.media-box audio { max-width: 240px; }
+.media-cap { font-size: 14px; color: var(--ink-2); }

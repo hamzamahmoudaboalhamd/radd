@@ -214,6 +214,20 @@
     var mp = panel('هذا الشهر', null, 'cal'); L.appendChild(mp); var mb = el('div', 'stats'); mb.style.cssText = 'border:0;border-radius:0;grid-template-columns:1fr 1fr'; mp.appendChild(mb);
     [[num(s.patients_month), 'مريض كلّم البوت'], [num(s.appointments_month), 'حجز اتعمل']].forEach(function (x) { var d = el('div'); d.appendChild(el('b', null, x[0])); d.appendChild(el('span', null, x[1])); mb.appendChild(d); });
 
+    var fp = panel('المتابعة التلقائية على واتساب', null, 'send'); Rr.appendChild(fp); var fb = el('div', 'panel-b stack'); fp.appendChild(fb); fb.appendChild(el('p', 'hint', 'جاري التحميل…'));
+    rpc('admin_followups_status').then(function (f) {
+      R.clear(fb);
+      fb.appendChild(el('p', 'hint', 'مقفول لحد ما حساب واتساب يبقى فيه وسيلة دفع والقالب (' + (f.template || 'radd_followup') + ') يتوافق عليه من ميتا وتحدّث الـ workflow. وقتها اتفعّله من هنا.'));
+      var row = el('div', 'item'); row.appendChild(el('span', 'grow', 'الحالة')); row.appendChild(badge(f.enabled ? 'شغال' : 'مقفول', f.enabled ? 'ok' : 'warn')); fb.appendChild(row);
+      var r2 = el('div', 'item'); r2.appendChild(el('span', 'grow', 'متابعات مستحقة لسه ما اتبعتلهاش')); r2.appendChild(el('b', null, String(f.pending_due))); fb.appendChild(r2);
+      var r3 = el('div', 'item'); r3.appendChild(el('span', 'grow', 'اتبعت تلقائياً')); r3.appendChild(el('b', null, String(f.sent))); fb.appendChild(r3);
+      var tg = el('button', f.enabled ? 'btn danger sm' : 'btn sm', f.enabled ? 'اقفل الإرسال التلقائي' : 'فعّل الإرسال التلقائي'); tg.type = 'button';
+      tg.addEventListener('click', async function () {
+        if (!f.enabled && !confirm('متأكد إن حساب واتساب جاهز والقالب متوافق عليه؟ الإرسال هيبدأ للمتابعات المستحقة.')) return;
+        tg.disabled = true; try { await rpc('admin_set_followups_auto', { p_on: !f.enabled }); R.toast('اتحفظ.'); reload(); } catch (e) { R.toast(R.err(e)); tg.disabled = false; }
+      }); fb.appendChild(tg);
+    }).catch(function () { R.clear(fb); fb.appendChild(el('p', 'hint', 'مقدرناش نحمّل الحالة.')); });
+
     var tp = panel('تحتاج تدخل', null, 'bell'); Rr.appendChild(tp); var items = [];
     (D.ov.payments || []).filter(function (p) { return p.status === 'pending'; }).forEach(function (p) { items.push(['دفعة ' + money(p.amount_egp) + ' من ' + p.clinic, 'payments', 'warn']); });
     (D.ov.wa_requests || []).filter(function (r) { return r.status === 'requested' || r.status === 'linking'; }).forEach(function (r) { items.push(['طلب ربط: ' + r.clinic, 'requests', 'warn']); });

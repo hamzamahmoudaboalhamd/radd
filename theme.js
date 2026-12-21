@@ -1,1 +1,1 @@
-try{var t=localStorage.getItem('radd_theme');if(t==='dark'||t==='light')document.documentElement.setAttribute('data-theme',t)}catch(e){}
+try{var t=localStorage.getItem('radd_theme');if(t!=='auto'&&t!=='dark')t='light';if(t!=='auto')document.documentElement.setAttribute('data-theme',t)}catch(e){document.documentElement.setAttribute('data-theme','light')}

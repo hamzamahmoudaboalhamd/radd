@@ -120,6 +120,7 @@
     if (/Email not confirmed/i.test(m)) return 'لازم تأكد الإيميل الأول. شوف الرسالة اللي وصلتك.';
     if (/same password/i.test(m)) return 'اختار كلمة سر مختلفة عن القديمة.';
     if (/fetch|network|Failed/i.test(m)) return 'مفيش اتصال بالإنترنت. جرب تاني.';
+    if (/[\u0600-\u06FF]/.test(m) && m.length < 120) return m;
     return 'حصلت مشكلة. جرب تاني.';
   };
   R.setMsg = function (node, text, kind) { node.textContent = text || ''; node.className = 'msg' + (kind ? ' ' + kind : ''); };
