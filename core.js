@@ -150,17 +150,26 @@
   // ---------- data ----------
   R.loadClinic = async function () {
     var st = R.state;
-    var m = await sb.from('clinic_members').select('clinic_id,role').limit(1);
+    var m = await sb.from('clinic_members').select('clinic_id,role,branch_id').limit(1);
     if (m.error) throw m.error;
     if (!m.data.length) return false;
-    var id = m.data[0].clinic_id; st.clinicId = id; st.role = m.data[0].role;
+    var id = m.data[0].clinic_id; st.clinicId = id; st.role = m.data[0].role; st.myBranch = m.data[0].branch_id || null;
     var res = await Promise.all([
       sb.from('clinics').select('*').eq('id', id).single(),
       sb.from('doctors').select('*').eq('clinic_id', id).order('id'),
-      sb.from('services').select('*').eq('clinic_id', id).order('id')
+      sb.from('services').select('*').eq('clinic_id', id).order('id'),
+      sb.from('branches').select('*').eq('clinic_id', id).order('is_main', { ascending: false }).order('created_at')
     ]);
     res.forEach(function (r) { if (r.error) throw r.error; });
     st.clinic = res[0].data; st.doctors = res[1].data; st.services = res[2].data;
+    st.branches = res[3].data || [];
+    st.docBr = {};
+    if (st.doctors.length) {
+      var db = await sb.from('doctor_branches').select('doctor_id,branch_id,days').in('doctor_id', st.doctors.map(function (d) { return d.id; }));
+      if (!db.error) (db.data || []).forEach(function (r) { (st.docBr[r.doctor_id] = st.docBr[r.doctor_id] || []).push(r.branch_id); });
+    }
+    if (st.myBranch) st.branchSel = st.myBranch;
+    else { var sv = null; try { sv = localStorage.getItem('radd_br_' + id); } catch (e) {} st.branchSel = (sv && st.branches.some(function (b) { return b.id === sv; })) ? sv : 'all'; }
     return st.doctors.length > 0 && st.services.length > 0;
   };
 
@@ -168,13 +177,65 @@
     var st = R.state, id = st.clinicId; if (!id) return;
     var since = new Date(Date.now() - 36 * 3600e3).toISOString();
     var res = await Promise.all([
-      sb.from('conversations').select('phone,patient_name,last_text,last_message_at,needs_attention,human_takeover,history').eq('clinic_id', id).order('last_message_at', { ascending: false }).limit(150),
-      sb.from('appointments').select('id,patient_phone,patient_name,service,doctor,starts_at,status').eq('clinic_id', id).gte('starts_at', since).order('starts_at', { ascending: true }).limit(400)
+      sb.from('conversations').select('branch_id,phone,patient_name,last_text,last_message_at,needs_attention,human_takeover,history').eq('clinic_id', id).order('last_message_at', { ascending: false }).limit(150),
+      sb.from('appointments').select('id,branch_id,patient_phone,patient_name,service,doctor,starts_at,status').eq('clinic_id', id).gte('starts_at', since).order('starts_at', { ascending: true }).limit(400)
     ]);
     if (res[0].error) throw res[0].error;
     if (res[1].error) throw res[1].error;
-    st.convs = res[0].data; st.appts = res[1].data; st.liveAt = Date.now();
+    st.allConvs = res[0].data; st.allAppts = res[1].data; st.liveAt = Date.now();
+    R.applyBranch();
+  };
+  // ---------- branches ----------
+  R.activeBranches = function () { return (R.state.branches || []).filter(function (b) { return b.active; }); };
+  R.multiBranch = function () { return R.activeBranches().length > 1; };
+  R.branchName = function (id) { var b = (R.state.branches || []).filter(function (x) { return x.id === id; })[0]; return b ? b.name : ''; };
+  R.mainBranch = function () { return (R.state.branches || []).filter(function (b) { return b.is_main; })[0] || (R.state.branches || [])[0]; };
+  R.curBranch = function () { var st = R.state; return st.branchSel && st.branchSel !== 'all' ? st.branchSel : null; };
+  // clinic row with the selected branch's own hours/address layered over it (null fields inherit)
+  R.effClinic = function (bid) {
+    var c = R.state.clinic || {}, id = bid || R.curBranch(); if (!id) return c;
+    var b = (R.state.branches || []).filter(function (x) { return x.id === id; })[0]; if (!b) return c;
+    var o = Object.assign({}, c);
+    ['address', 'maps_link', 'open_days', 'open_time', 'close_time', 'slot_minutes'].forEach(function (k) { if (b[k] != null && b[k] !== '') o[k] = b[k]; });
+    if (b.phone) o.clinic_phone = b.phone;
+    return o;
+  };
+  R.applyBranch = function () {
+    var st = R.state, b = R.curBranch();
+    st.convs = b ? (st.allConvs || []).filter(function (c) { return c.branch_id === b; }) : (st.allConvs || []);
+    st.appts = b ? (st.allAppts || []).filter(function (a) { return a.branch_id === b; }) : (st.allAppts || []);
     R.updateBadges();
+  };
+  R.setBranch = function (v) {
+    var st = R.state; if (st.myBranch) return; st.branchSel = v || 'all';
+    try { localStorage.setItem('radd_br_' + st.clinicId, st.branchSel); } catch (e) {}
+    R.applyBranch(); R.paintBranchSwitch(); R.rerender();
+  };
+  // doctors who work at branch b (no doctor_branches rows = all branches)
+  R.doctorsAt = function (b) {
+    var st = R.state; if (!b) return st.doctors;
+    var map = st.docBr || {};
+    return st.doctors.filter(function (d) { var l = map[d.id]; return !l || !l.length || l.indexOf(b) > -1; });
+  };
+  R.servicesAt = function (b) { return R.state.services.filter(function (s) { return !b || !s.branch_ids || !s.branch_ids.length || s.branch_ids.indexOf(b) > -1; }); };
+  R.branchBadge = function (id) {
+    if (!R.multiBranch() || !id || R.curBranch()) return null;
+    var n = R.branchName(id); return n ? R.el('span', 'br-badge', n) : null;
+  };
+  R.paintBranchSwitch = function () {
+    document.querySelectorAll('[data-brsw]').forEach(function (box) {
+      R.clear(box);
+      var st = R.state, list = R.activeBranches();
+      if (list.length < 2) { box.hidden = true; return; }
+      box.hidden = false;
+      if (st.myBranch) { box.appendChild(R.icon('clinic')); box.appendChild(R.el('span', null, R.branchName(st.myBranch))); return; }
+      var sel = R.el('select'); sel.setAttribute('aria-label', 'الفرع');
+      var o = R.el('option', null, 'كل الفروع'); o.value = 'all'; sel.appendChild(o);
+      list.forEach(function (b) { var op = R.el('option', null, b.name); op.value = b.id; sel.appendChild(op); });
+      sel.value = st.branchSel || 'all';
+      sel.addEventListener('change', function () { R.setBranch(sel.value); });
+      box.appendChild(sel);
+    });
   };
 
   R.loadPlans = async function () {
@@ -211,6 +272,7 @@
       nav.appendChild(a);
     });
 
+    var brS = R.el('div', 'br-switch'); brS.dataset.brsw = '1'; brS.hidden = true; side.appendChild(brS);
     var liveBox = R.el('div', 'side-live'); liveBox.id = 'side-live';
     side.appendChild(liveBox);
 
@@ -221,6 +283,7 @@
     var top = R.el('header', 'topbar'); col.appendChild(top);
     top.appendChild(R.logo('رَدّ'));
     var tt = R.el('span', 'title'); tt.id = 'top-title'; top.appendChild(tt);
+    var brT = R.el('div', 'br-switch top'); brT.dataset.brsw = '1'; brT.hidden = true; top.appendChild(brT);
     top.appendChild(R.acctButton('acct-top'));
     var sb2 = R.el('div', 'subbar'); sb2.id = 'subbar'; sb2.hidden = true; col.appendChild(sb2);
     var main = R.el('main', 'main'); main.id = 'view'; col.appendChild(main);
@@ -232,7 +295,7 @@
       if (n[0] === 'chats') { var p = R.el('span', 'pip'); p.hidden = true; p.dataset.pip = '1'; a.appendChild(p); }
       tab.appendChild(a);
     });
-    R.updateBadges(); R.updateStatus();
+    R.updateBadges(); R.updateStatus(); R.paintBranchSwitch();
   };
   R.updateBadges = function () {
     var n = R.attnCount();

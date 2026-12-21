@@ -124,9 +124,10 @@
     [
       ['الموعد', R.dayLabel(R.dayKey(a.starts_at)) + ' · ' + R.timeLabel(a.starts_at)],
       ['الخدمة', a.service || '—'],
-      ['الدكتور', a.doctor || '—'],
+      ['الدكتور', a.doctor || '—']
+    ].concat(R.multiBranch() && a.branch_id ? [['الفرع', R.branchName(a.branch_id) || '—']] : []).concat([
       ['المدة', (c.slot_minutes || 30) + ' دقيقة']
-    ].forEach(function (x) {
+    ]).forEach(function (x) {
       var it = el('div', 'item');
       it.appendChild(el('span', 'grow muted', x[0]));
       it.appendChild(el('b', null, x[1]));
@@ -229,6 +230,8 @@
     var botActive = !!c.wa_phone_id && (c.status === 'active' || c.status === 'trial');
     hBadges.appendChild(el('span', 'hero-pill', botActive ? 'البوت شغال على واتساب' : 'واتساب غير مربوط'));
     if (c.hours_text) hBadges.appendChild(el('span', 'hero-pill', c.hours_text));
+    if (R.curBranch()) hBadges.appendChild(el('span', 'hero-pill', 'فرع ' + R.branchName(R.curBranch())));
+    else if (R.multiBranch()) hBadges.appendChild(el('span', 'hero-pill', 'كل الفروع (' + R.activeBranches().length + ')'));
     hText.appendChild(hBadges);
     var hActs = el('div'); hActs.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;margin-top:14px';
     var rb = el('button', 'btn sm'); rb.type = 'button'; rb.style.cssText = 'background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.22)';
@@ -411,7 +414,7 @@
       rows.forEach(function (c) {
         var it = el('button', 'item' + (c.phone === phone ? ' on' : '')); it.type = 'button'; it.appendChild(avatar(c.patient_name || c.phone));
         var g = el('div', 'grow'); var t1 = el('div', 't1'); t1.appendChild(el('b', null, R.who(c))); t1.appendChild(el('small', 'muted', c.last_message_at ? R.ago(c.last_message_at) : '')); g.appendChild(t1);
-        g.appendChild(el('div', 't2', c.last_text || '')); it.appendChild(g);
+        g.appendChild(el('div', 't2', c.last_text || '')); var cbb = R.branchBadge(c.branch_id); if (cbb) g.appendChild(cbb); it.appendChild(g);
         if (c.needs_attention) it.appendChild(el('span', 'dot pulse')); else if (c.human_takeover) it.appendChild(badge('الفريق', 'brand'));
         it.addEventListener('click', function () { location.hash = '#/chats/' + encodeURIComponent(c.phone); }); sc.appendChild(it);
       });
@@ -429,7 +432,19 @@
     var pAppts = st.appts.filter(function (a) { return a.patient_phone === cv.phone; });
     if (pAppts.length) h.appendChild(badge(pAppts.length + ' حجز', 'brand'));
     if (cv.human_takeover) h.appendChild(badge('انت اللي بترد', 'brand'));
-    var bkb = el('button', 'btn soft xs', 'احجزله'); bkb.type = 'button'; bkb.addEventListener('click', function () { R.x.openBook({ name: cv.patient_name || '', phone: '+' + cv.phone }); }); h.appendChild(bkb);
+    var bkb = el('button', 'btn soft xs', 'احجزله'); bkb.type = 'button'; bkb.addEventListener('click', function () { R.x.openBook({ name: cv.patient_name || '', phone: '+' + cv.phone, branch: cv.branch_id }); }); h.appendChild(bkb);
+    if (R.multiBranch()) {
+      if (st.myBranch || st.role !== 'owner') { var cb0 = R.branchBadge(cv.branch_id) || (cv.branch_id ? badge(R.branchName(cv.branch_id), 'brand') : null); if (cb0) h.appendChild(cb0); }
+      else {
+        var bsel = el('select', 'br-mini'); bsel.setAttribute('aria-label', 'فرع المحادثة');
+        R.activeBranches().forEach(function (b) { var o = el('option', null, b.name); o.value = b.id; if (b.id === cv.branch_id) o.selected = true; bsel.appendChild(o); });
+        bsel.addEventListener('change', async function () {
+          try { await R.update('conversations', { clinic_id: st.clinicId, phone: cv.phone }, { branch_id: bsel.value }); R.toast('اتنقلت المحادثة لفرع ' + R.branchName(bsel.value) + '.'); await R.loadLive(); R.rerender(); }
+          catch (e) { R.toast(R.err(e)); }
+        });
+        h.appendChild(bsel);
+      }
+    }
     cp.appendChild(h);
 
     var ms = el('div', 'msgs scroll'); cp.appendChild(ms);
@@ -497,7 +512,7 @@
   // ================= APPOINTMENTS =================
   var selDay = null, cancelArm = null, apView = 'list', apQ = '', apDoc = 'all', apStat = 'all';
   V.appts = { title: 'الحجوزات', render: function (box) {
-    var st = R.state, c = st.clinic;
+    var st = R.state, c = R.effClinic();
     var seg = el('div', 'seg'); seg.style.width = 'auto';
     [['list', 'قائمة'], ['tl', 'الجدول']].forEach(function (v) {
       var b = el('button', null, v[1]); b.type = 'button'; b.setAttribute('aria-pressed', String(apView === v[0]));
@@ -526,7 +541,7 @@
     fb.appendChild(si);
     var ds = el('select'); ds.setAttribute('aria-label', 'تصفية حسب الدكتور');
     var optAll = el('option', null, 'كل الدكاترة'); optAll.value = 'all'; ds.appendChild(optAll);
-    st.doctors.forEach(function (doc) { var o = el('option', null, doc.name); o.value = doc.name; if (apDoc === doc.name) o.selected = true; ds.appendChild(o); });
+    R.doctorsAt(R.curBranch()).forEach(function (doc) { var o = el('option', null, doc.name); o.value = doc.name; if (apDoc === doc.name) o.selected = true; ds.appendChild(o); });
     fb.appendChild(ds);
     var ss = el('select'); ss.setAttribute('aria-label', 'تصفية حسب الحالة');
     [['all', 'كل الحالات'], ['live', 'مؤكد'], ['cancelled', 'ملغي']].forEach(function (x) { var o = el('option', null, x[1]); o.value = x[0]; if (apStat === x[0]) o.selected = true; ss.appendChild(o); });
@@ -567,6 +582,7 @@
         var w = el('div', 'who');
         w.appendChild(el('b', null, a.patient_name || a.patient_phone));
         w.appendChild(el('span', null, [a.service, a.doctor].filter(Boolean).join(' — ')));
+        var abb = R.branchBadge(a.branch_id); if (abb) w.appendChild(abb);
         w.style.cursor = 'pointer';
         w.addEventListener('click', function () { openApptModal(a); });
         r.appendChild(w);
@@ -796,13 +812,14 @@
     var cols = el('div', 'cols'); box.appendChild(cols);
     var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
 
+    L.appendChild(R.x.branchPanel(panel));
     // Doctors cards panel
     var dp = panel('الدكاترة', badge(String(st.doctors.length), 'brand'), 'doctor');
     L.appendChild(dp);
     var dwrap = el('div', 'panel-b'); dp.appendChild(dwrap);
     var dgrid = el('div', 'cards-grid'); dwrap.appendChild(dgrid);
     var todayKey = R.dayKey(Date.now());
-    st.doctors.forEach(function (d) {
+    R.doctorsAt(R.curBranch()).forEach(function (d) {
       var card = el('div', 'doc-card');
       var dh = el('div', 'doc-head');
       dh.appendChild(avatar(d.name, 'lg'));
@@ -859,7 +876,7 @@
     ['الخدمة', 'المدة', 'السعر'].forEach(function (col) { thr.appendChild(el('th', null, col)); });
     thead.appendChild(thr); tbl.appendChild(thead);
     var tbody = el('tbody'); tbl.appendChild(tbody);
-    st.services.forEach(function (s) {
+    R.servicesAt(R.curBranch()).forEach(function (s) {
       var tr = el('tr');
       tr.appendChild(el('td', null, s.name));
       tr.appendChild(el('td', 'muted small', s.duration_min + ' دقيقة'));
@@ -947,9 +964,9 @@
   V.billing = { title: 'الاشتراك', render: function (box) {
     var st = R.state, c = st.clinic; box.appendChild(pageH('الاشتراك', 'مدة الاشتراك وسجل الدفع.'));
     var holder = el('div'); box.appendChild(holder); holder.appendChild(skelCards(2));
-    Promise.all([R.loadPlans(), R.loadUsage().catch(function () { return null; }), R.sb.from('payments').select('id,plan,months,amount_egp,status,reference,created_at,confirmed_at').eq('clinic_id', st.clinicId).order('created_at', { ascending: false }).limit(8)]).then(function (res) {
+    Promise.all([R.loadPlans(), R.loadUsage().catch(function () { return null; }), R.sb.from('payments').select('id,plan,months,amount_egp,status,reference,created_at,confirmed_at').eq('clinic_id', st.clinicId).order('created_at', { ascending: false }).limit(8), R.sb.rpc('branch_pricing', { p_clinic: st.clinicId })]).then(function (res) {
       if (!R.$('view') || !R.$('view').contains(holder)) return;
-      R.clear(holder); var plans = res[0], usage = res[1], pays = res[2].data || [];
+      R.clear(holder); var plans = res[0], usage = res[1], pays = res[2].data || []; var bpr = res[3] && res[3].data || { extra_price: 700, active: R.activeBranches().length };
       bPlan = bPlan && plans.some(function (p) { return p.code === bPlan; }) ? bPlan : (plans.some(function (p) { return p.code === c.plan; }) ? c.plan : 'pro'); bMonths = 1;
       var firstPay = !pays.some(function (p) { return p.status === 'confirmed' || p.status === 'approved'; });
       var cols = el('div', 'cols'); holder.appendChild(cols); var L = el('div', 'stack'), Rr = el('div', 'stack'); cols.appendChild(L); cols.appendChild(Rr);
@@ -959,7 +976,7 @@
       sb.appendChild(el('p', null, c.paid_until ? 'ينتهي في ' + R.dateLong(c.paid_until) : 'مفيش اشتراك مدفوع لسه.'));
       if (usage) {
         var pl = plans.filter(function (p) { return p.code === c.plan; })[0] || plans[0];
-        [['محادثات الشهر ده', usage.patients_month, pl.patient_limit], ['الدكاترة', usage.doctors, 0]].forEach(function (u) {
+        [['محادثات الشهر ده', usage.patients_month, pl.patient_limit], ['الدكاترة', usage.doctors, 0], ['الفروع الشغالة', bpr.active || 1, pl.branch_limit || 1]].forEach(function (u) {
           var d = el('div'); var t = el('div', 't1'); t.style.display = 'flex'; t.style.justifyContent = 'space-between'; t.appendChild(el('span', null, u[0])); t.appendChild(el('b', null, u[1] + (u[2] ? ' / ' + u[2] : ' (مفتوح)'))); d.appendChild(t);
           if (u[2]) { var pct = Math.min(100, Math.round(u[1] / u[2] * 100)); var m = el('div', 'meter' + (pct >= 100 ? ' bad' : pct >= 80 ? ' warn' : '')); var i = el('i'); i.style.width = pct + '%'; m.appendChild(i); m.style.marginTop = '6px'; d.appendChild(m); }
           sb.appendChild(d);
@@ -986,12 +1003,12 @@
           hdr.appendChild(el('b', null, p.name));
           hdr.appendChild(el('span', 'pr', p.monthly_egp + ' ج / شهر'));
           bx.appendChild(hdr);
-          var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); bx.appendChild(ul);
+          var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); ul.appendChild(el('li', null, 'بتشمل ' + (p.branch_limit || 1) + (p.branch_limit > 1 ? ' فروع' : ' فرع') + '، وكل فرع زيادة +' + (bpr.extra_price || 700) + ' ج في الشهر')); bx.appendChild(ul);
           l.appendChild(bx); list.appendChild(l);
         });
-        var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; var dp = c.referral_discount_pct || 0, fee = firstPay ? (cur.setup_fee || 0) : 0, mo2 = Math.round(cur.monthly_egp * (100 - dp) / 100); R.clear(sum);
+        var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; var dp = c.referral_discount_pct || 0, fee = firstPay ? (cur.setup_fee || 0) : 0, exN = Math.max(0, (bpr.active || 1) - (cur.branch_limit || 1)), exT = exN * (bpr.extra_price || 700), mo2 = Math.round((cur.monthly_egp + exT) * (100 - dp) / 100); R.clear(sum);
         function srow(a, b, strong) { var r2 = el('div'); r2.style.cssText = 'display:flex;justify-content:space-between;gap:8px'; r2.appendChild(el('span', null, a)); r2.appendChild(el(strong ? 'b' : 'span', null, b)); sum.appendChild(r2); }
-        srow(dp ? 'الاشتراك الشهري (بعد خصم ' + dp + '%)' : 'الاشتراك الشهري', mo2 + ' ج'); if (fee) { srow('رسوم التجهيز (مرة واحدة)', fee + ' ج'); } srow('الإجمالي', (mo2 + fee) + ' ج', true); if (fee) { var fn = el('p', 'hint', 'رسوم التجهيز بتتدفع مرة واحدة بس مع أول اشتراك، وبتغطي مراجعة بيانات عيادتك وربط واتساب وتجربة البوت. من الشهر الجاي بتدفع الاشتراك الشهري بس.'); fn.style.margin = '4px 0 0'; sum.appendChild(fn); }
+        if (exN) srow('فروع زيادة (' + exN + ' × ' + (bpr.extra_price || 700) + ')', exT + ' ج'); srow(dp ? 'الاشتراك الشهري (بعد خصم ' + dp + '%)' : 'الاشتراك الشهري', mo2 + ' ج'); if (fee) { srow('رسوم التجهيز (مرة واحدة)', fee + ' ج'); } srow('الإجمالي', (mo2 + fee) + ' ج', true); if (fee) { var fn = el('p', 'hint', 'رسوم التجهيز بتتدفع مرة واحدة بس مع أول اشتراك، وبتغطي مراجعة بيانات عيادتك وربط واتساب وتجربة البوت. من الشهر الجاي بتدفع الاشتراك الشهري بس.'); fn.style.margin = '4px 0 0'; sum.appendChild(fn); }
       }
       paint();
       var steps = el('div', 'stack'); steps.style.marginTop = '12px'; pb.appendChild(steps);
@@ -1005,7 +1022,7 @@
       go.addEventListener('click', async function () {
         if (ref.value.trim().length < 4) { R.setMsg(msg, 'اكتب رقم العملية أو الموبايل.', 'err'); return; }
         var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; go.disabled = true;
-        var r = await R.sb.from('payments').insert({ clinic_id: st.clinicId, plan: bPlan, months: bMonths, amount_egp: Math.round(cur.monthly_egp * (100 - (c.referral_discount_pct || 0)) / 100) + (firstPay ? (cur.setup_fee || 0) : 0), method: 'instapay', reference: ref.value.trim() });
+        var r = await R.sb.from('payments').insert({ clinic_id: st.clinicId, plan: bPlan, months: bMonths, amount_egp: Math.round((cur.monthly_egp + Math.max(0, (bpr.active || 1) - (cur.branch_limit || 1)) * (bpr.extra_price || 700)) * (100 - (c.referral_discount_pct || 0)) / 100) + (firstPay ? (cur.setup_fee || 0) : 0), method: 'instapay', reference: ref.value.trim() });
         if (r.error) { R.setMsg(msg, R.err(r.error), 'err'); go.disabled = false; return; }
         R.toast('وصلنا. هنفعّل اشتراكك قريب.'); V.billing.render(R.clear(R.$('view')));
       });
@@ -1153,15 +1170,25 @@
           R.clear(tl); (r.data || []).forEach(function (m) {
             var it = el('div', 'item'); it.appendChild(avatar(m.full_name || m.email, 'sm'));
             var g = el('div', 'grow'); var e = el('b', null, m.role !== 'owner' && m.full_name ? m.full_name : m.email); if (!(m.role !== 'owner' && m.full_name)) e.dir = 'ltr'; g.appendChild(e); g.appendChild(el('div', 't2', m.role === 'owner' ? 'صاحب العيادة' : ['موظف', m.full_name, m.phone].filter(Boolean).join(' — '))); it.appendChild(g);
+            if (m.role !== 'owner' && R.multiBranch()) {
+              var ms = el('select', 'br-mini'); ms.setAttribute('aria-label', 'فرع الموظف');
+              var o0 = el('option', null, 'كل الفروع'); o0.value = ''; ms.appendChild(o0);
+              R.activeBranches().forEach(function (b) { var o = el('option', null, b.name); o.value = b.id; ms.appendChild(o); });
+              ms.value = m.branch_id || '';
+              ms.addEventListener('change', async function () { var rr = await R.sb.rpc('set_member_branch', { p_clinic: st.clinicId, p_user: m.user_id, p_branch: ms.value || null }); if (rr.error) { R.toast(R.err(rr.error)); loadT(); return; } R.toast('اتحفظ فرع الموظف.'); });
+              it.appendChild(ms);
+            }
             if (m.role !== 'owner') { var rm = el('button', 'btn danger xs', 'إزالة'); rm.type = 'button'; rm.addEventListener('click', async function () { if (!confirm('تشيل ' + m.email + '؟')) return; await R.sb.rpc('remove_member', { p_clinic: st.clinicId, p_user: m.user_id }); loadT(); }); it.appendChild(rm); }
             tl.appendChild(it);
           });
         });
       };
       loadT();
+      var invBr = null;
+      if (R.multiBranch()) { invBr = el('select'); var ob0 = el('option', null, 'الموظف يشوف كل الفروع'); ob0.value = ''; invBr.appendChild(ob0); R.activeBranches().forEach(function (b) { var o = el('option', null, 'الموظف في ' + b.name); o.value = b.id; invBr.appendChild(o); }); tb.appendChild(invBr); }
       var inv = el('button', 'btn', 'دعوة موظف'); inv.type = 'button'; tb.appendChild(inv); var invOut = el('div', 'stack'); tb.appendChild(invOut);
       inv.addEventListener('click', async function () {
-        var r = await R.sb.rpc('create_invite', { p_clinic: st.clinicId });
+        var r = await R.sb.rpc('create_invite', { p_clinic: st.clinicId, p_branch: invBr && invBr.value ? invBr.value : null });
         if (r.error) { R.toast(/pro only/.test(r.error.message || '') ? 'حسابات الموظفين متاحة في اشتراك المتقدمة.' : R.err(r.error)); return; }
         R.clear(invOut);
         var cr = el('div', 'copyrow'); cr.appendChild(el('code', null, r.data));
