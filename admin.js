@@ -287,6 +287,15 @@
       var ip = panel('معلومات', null, 'clinic'); Rr.appendChild(ip); var il = el('div', 'list'); ip.appendChild(il);
       [['الباقة', PN[c.plan] || c.plan], ['الاشتراك ينتهي', c.paid_until ? R.dateLong(c.paid_until) : '—'], ['واتساب', c.wa_phone_id || 'غير مربوط'], ['رقم العيادة', c.clinic_phone || '—'], ['آخر نشاط', d.last_activity ? R.ago(d.last_activity) : 'لا يوجد'], ['اتسجلت', R.dateLong(c.created_at)]].forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow muted', x[0])); var v = el('b', null, x[1]); v.dir = 'auto'; it.appendChild(v); il.appendChild(it); });
       if (d.usage) { var up = panel('الاستخدام الشهر ده', null, 'chart'); Rr.appendChild(up); var ub = el('div', 'panel-b'); ub.textContent = num(d.usage.patients_month) + ' مريض · ' + num(d.usage.doctors) + ' دكتور'; up.appendChild(ub); }
+      var bl = d.branches || [];
+      if (bl.length) {
+        var bp2 = panel('الفروع', null, 'clinic'); L.appendChild(bp2); var bl2 = el('div', 'list'); bp2.appendChild(bl2);
+        var bpr = d.branch_pricing || {};
+        var sm = el('div', 'item'); sm.appendChild(el('span', 'grow muted', 'فروع شغالة / المشمول في الباقة'));
+        sm.appendChild(el('b', null, num(bpr.active || bl.filter(function (x) { return x.active; }).length) + ' / ' + num(bpr.included || 1))); bl2.appendChild(sm);
+        if (bpr.extra_count > 0) { var ex = el('div', 'item'); ex.appendChild(el('span', 'grow muted', 'فروع زيادة (' + num(bpr.extra_count) + ')')); ex.appendChild(el('b', null, money(bpr.extra_total))); bl2.appendChild(ex); }
+        bl.forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow', x.name + (x.address ? ' — ' + x.address : ''))); if (x.is_main) it.appendChild(badge('الرئيسي', 'ok')); if (!x.active) it.appendChild(badge('موقوف', 'warn')); bl2.appendChild(it); });
+      }
       var sp = panel('الدكاترة والخدمات', null, 'doctor'); L.appendChild(sp); var sl = el('div', 'list'); sp.appendChild(sl);
       (d.doctors || []).forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow', x.name + (x.specialty ? ' — ' + x.specialty : ''))); it.appendChild(badge('دكتور', '')); sl.appendChild(it); });
       (d.services || []).forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow', x.name)); it.appendChild(el('b', null, x.price != null ? x.price + ' ج' : '—')); sl.appendChild(it); });
@@ -481,6 +490,11 @@
     var S = (D.costs && D.costs.settings) || {}, inp = {};
     var F = [['fixed_monthly_egp', 'المصاريف الثابتة الشهرية كلها (ج)'], ['meta_msg_egp', 'تكلفة رسالة قالب ميتا (ج)'], ['ai_est_starter', 'تقدير توكنز الأساسية قبل ما يظهر الفعلي (ج)'], ['ai_est_pro', 'تقدير توكنز المتقدمة قبل ما يظهر الفعلي (ج)']];
     F.forEach(function (f) { var dd = el('div', 'field'), lb = el('label', null, f[1]), i = el('input'); i.type = 'number'; i.step = 'any'; i.dir = 'ltr'; i.value = S[f[0]]; inp[f[0]] = i; dd.appendChild(lb); dd.appendChild(i); sb.appendChild(dd); });
+    var bsp = panel('الفروع', null, 'clinic'); bsp.style.marginTop = '16px'; box.appendChild(bsp); var bsb = el('div', 'panel-b'); bsp.appendChild(bsb);
+    var bi = {}; [['branch_extra_egp', 'سعر كل فرع زيادة في الشهر (ج)'], ['starter_limit', 'فروع مشمولة في الأساسية'], ['pro_limit', 'فروع مشمولة في المتقدمة']].forEach(function (f) { var dd = el('div', 'field'), i = el('input'); i.type = 'number'; i.dir = 'ltr'; i.min = '0'; dd.appendChild(el('label', null, f[1])); dd.appendChild(i); bi[f[0]] = i; bsb.appendChild(dd); });
+    bi.branch_extra_egp.value = S.branch_extra_egp != null ? S.branch_extra_egp : '';
+    R.sb.from('plans').select('code,branch_limit').then(function (r) { (r.data || []).forEach(function (x) { if (x.code === 'starter') bi.starter_limit.value = x.branch_limit; if (x.code === 'pro') bi.pro_limit.value = x.branch_limit; }); });
+    bsb.appendChild(btn('احفظ الفروع', function () { var o = {}; Object.keys(bi).forEach(function (k) { if (bi[k].value !== '') o[k] = Number(bi[k].value); }); return rpc('admin_branch_settings_set', { p: o }); }, 'btn', 'اتحفظت.'));
     sb.appendChild(btn('احفظ', function () { var o = {}; F.forEach(function (f) { o[f[0]] = Number(inp[f[0]].value); }); return rpc('admin_cost_settings_set', { p: o }); }, 'btn', 'اتحفظت.'));
   }
 
