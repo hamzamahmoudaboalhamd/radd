@@ -792,7 +792,7 @@
     ht.appendChild(el('h1', null, c.name || 'العيادة'));
     ht.appendChild(el('p', null, [c.specialty, c.address].filter(Boolean).join(' · ') || 'إدارة بيانات العيادة والأطباء والخدمات'));
     var hb = el('div', 'hero-badges');
-    hb.appendChild(el('span', 'hero-pill', 'موظفة الاستقبال: ' + (c.bot_name || 'سلمى')));
+    hb.appendChild(el('span', 'hero-pill', 'مساعد الاستقبال: ' + (c.bot_name || 'سلمى')));
     hb.appendChild(el('span', 'hero-pill', st.doctors.length + ' دكاترة · ' + st.services.length + ' خدمات'));
     if (c.wa_phone_id) hb.appendChild(el('span', 'hero-pill', 'واتساب مربوط'));
     ht.appendChild(hb);
@@ -887,7 +887,7 @@
     // Clinic details panel
     var p = panel('بيانات العيادة', eb, 'clinic'); Rr.appendChild(p);
     var ls = el('div', 'list'); p.appendChild(ls);
-    [['العنوان', c.address], ['رقم العيادة', c.clinic_phone], ['المواعيد', c.hours_text], ['موظفة الاستقبال', c.bot_name]].forEach(function (x) {
+    [['العنوان', c.address], ['رقم العيادة', c.clinic_phone], ['المواعيد', c.hours_text], ['مساعد الاستقبال', c.bot_name]].forEach(function (x) {
       var it = el('div', 'item'); var g = el('div', 'grow'); g.appendChild(el('div', 't2', x[0])); g.appendChild(el('b', null, x[1] || '—')); it.appendChild(g); ls.appendChild(it);
     });
     if (c.maps_link) {
@@ -1003,7 +1003,7 @@
           hdr.appendChild(el('b', null, p.name));
           hdr.appendChild(el('span', 'pr', p.monthly_egp + ' ج / شهر'));
           bx.appendChild(hdr);
-          var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); ul.appendChild(el('li', null, 'بتشمل ' + (p.branch_limit || 1) + (p.branch_limit > 1 ? ' فروع' : ' فرع') + '، وكل فرع زيادة +' + (bpr.extra_price || 700) + ' ج في الشهر')); bx.appendChild(ul);
+          var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); ul.appendChild(el('li', null, 'بتشمل ' + (p.branch_limit || 1) + (p.branch_limit > 1 ? ' فروع' : ' فرع') + '، وكل فرع زيادة ' + (bpr.extra_price || 700) + ' ج في الشهر')); bx.appendChild(ul);
           l.appendChild(bx); list.appendChild(l);
         });
         var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; var dp = c.referral_discount_pct || 0, fee = firstPay ? (cur.setup_fee || 0) : 0, exN = Math.max(0, (bpr.active || 1) - (cur.branch_limit || 1)), exT = exN * (bpr.extra_price || 700), mo2 = Math.round((cur.monthly_egp + exT) * (100 - dp) / 100); R.clear(sum);

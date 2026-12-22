@@ -1672,3 +1672,4 @@ html[dir="rtl"] .item.on { box-shadow: inset -3px 0 0 var(--brand); }
 .br-mini{max-width:130px;font-size:12.5px;padding:4px 6px;border-radius:8px}
 .br-card{border:1px solid var(--line,#e2e8e6);border-radius:12px;padding:12px;margin-bottom:10px}
 .br-card.off{opacity:.6}
+.topbar:has(.br-switch:not([hidden])) .title{display:none}

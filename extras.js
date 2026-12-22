@@ -300,7 +300,7 @@
     var priceBox = el('p', 'hint'); b.appendChild(priceBox);
     R.sb.rpc('branch_pricing', { p_clinic: st.clinicId }).then(function (r) {
       if (r.error || !r.data) return; var d = r.data;
-      priceBox.textContent = 'اشتراكك بيشمل ' + d.included + (d.included === 1 ? ' فرع' : ' فروع') + '. كل فرع زيادة +' + d.extra_price + ' جنيه في الشهر' + (d.extra_count ? ' (دلوقتي ' + d.extra_count + ' زيادة = ' + d.extra_total + ' ج في الشهر).' : '.');
+      priceBox.textContent = 'اشتراكك بيشمل ' + d.included + (d.included === 1 ? ' فرع' : ' فروع') + '. كل فرع زيادة ' + d.extra_price + ' جنيه في الشهر' + (d.extra_count ? ' (دلوقتي ' + d.extra_count + ' زيادة = ' + d.extra_total + ' ج في الشهر).' : '.');
     });
     list.forEach(function (x) {
       var cardn = el('div', 'br-card' + (x.active ? '' : ' off'));
@@ -310,7 +310,7 @@
       if (!x.active) h.appendChild(el('span', 'br-badge', 'موقوف'));
       cardn.appendChild(h);
       var cl = R.effClinic(x.id);
-      cardn.appendChild(el('div', 'muted small', [cl.address, (x.open_time ? 'مواعيد خاصة: ' + String(cl.open_time).slice(0, 5) + '–' + String(cl.close_time).slice(0, 5) : 'نفس مواعيد العيادة')].filter(Boolean).join(' · ')));
+      cardn.appendChild(el('div', 'muted small', [cl.address, (x.open_time ? 'مواعيد خاصة من ' + String(cl.open_time).slice(0, 5) + ' إلى ' + String(cl.close_time).slice(0, 5) : 'نفس مواعيد العيادة')].filter(Boolean).join(' · ')));
       var dn = st.doctors.filter(function (d) { return docSet(d).indexOf(x.id) > -1; }).map(function (d) { return d.name; });
       cardn.appendChild(el('div', 'muted small', 'الدكاترة: ' + (dn.join('، ') || '—')));
       if (owner) { var eb = el('button', 'btn ghost sm', 'تعديل'); eb.type = 'button'; eb.style.marginTop = '8px'; eb.addEventListener('click', function () { R.x.branchForm(x); }); cardn.appendChild(eb); }

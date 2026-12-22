@@ -103,7 +103,7 @@
       var bt = I(d.bot, 'text', { maxLength: 30 });
       pb.appendChild(F('اسم العيادة', n)); pb.appendChild(F('التخصص', sp)); pb.appendChild(dl);
       pb.appendChild(F('العنوان', ad)); pb.appendChild(F('رابط الموقع على الخريطة (اختياري)', mp)); pb.appendChild(F('رقم العيادة', ph));
-      pb.appendChild(F('اسم موظفة الاستقبال الذكية', bt, 'ده الاسم اللي المرضى هيشوفوه في الرد.'));
+      pb.appendChild(F('اسم مساعد الاستقبال الذكي', bt, 'ده الاسم اللي المرضى هيشوفوه في الرد.'));
       nav(f);
       f.addEventListener('submit', function (e) { e.preventDefault(); d.name = n.value.trim(); d.specialty = sp.value.trim(); d.address = ad.value.trim(); d.maps = mp.value.trim(); d.phone = ph.value.trim(); d.bot = bt.value.trim() || 'سلمى'; step = 1; draw(); });
     }
@@ -235,7 +235,7 @@
       var add = el('button', 'btn ghost', '+ إضافة فرع'); add.type = 'button';
       add.addEventListener('click', function () { if (d.branches.length >= 9) { R.toast('الحد الأقصى 10 فروع.'); return; } d.branches.push({ name: '', address: '', maps: '', phone: '', own: false, open: d.open, close: d.close, docs: dn.slice(), svcs: sn.slice() }); paint(); });
       f.appendChild(add);
-      f.appendChild(el('p', 'hint', 'الاشتراك بيشمل فرع واحد في الأساسية و3 فروع في المتقدمة. كل فرع زيادة +700 ج في الشهر. المرضى بيكلموا نفس رقم الواتساب والبوت بيسألهم على الفرع.'));
+      f.appendChild(el('p', 'hint', 'الاشتراك بيشمل فرع واحد في الأساسية و3 فروع في المتقدمة. كل فرع زيادة 700 ج في الشهر. المرضى بيكلموا نفس رقم الواتساب والبوت بيسألهم على الفرع.'));
       var msg = el('p', 'msg'); f.appendChild(msg); nav(f, true);
       f.addEventListener('submit', async function (e) {
         e.preventDefault();
