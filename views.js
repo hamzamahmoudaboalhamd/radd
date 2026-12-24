@@ -977,10 +977,12 @@
       if (usage) {
         var pl = plans.filter(function (p) { return p.code === c.plan; })[0] || plans[0];
         [['محادثات الشهر ده', usage.patients_month, pl.patient_limit], ['الدكاترة', usage.doctors, 0], ['الفروع الشغالة', bpr.active || 1, pl.branch_limit || 1]].forEach(function (u) {
-          var d = el('div'); var t = el('div', 't1'); t.style.display = 'flex'; t.style.justifyContent = 'space-between'; t.appendChild(el('span', null, u[0])); t.appendChild(el('b', null, u[1] + (u[2] ? ' / ' + u[2] : ' (مفتوح)'))); d.appendChild(t);
+          var d = el('div'); var t = el('div', 't1'); t.style.display = 'flex'; t.style.justifyContent = 'space-between'; t.appendChild(el('span', null, u[0])); t.appendChild(el('b', null, u[1] + (u[2] ? ' / ' + u[2] : (u[0] === 'محادثات الشهر ده' ? '' : ' (مفتوح)')))); d.appendChild(t);
           if (u[2]) { var pct = Math.min(100, Math.round(u[1] / u[2] * 100)); var m = el('div', 'meter' + (pct >= 100 ? ' bad' : pct >= 80 ? ' warn' : '')); var i = el('i'); i.style.width = pct + '%'; m.appendChild(i); m.style.marginTop = '6px'; d.appendChild(m); }
           sb.appendChild(d);
         });
+        if (usage.limit && !usage.hard && usage.over > 0) sb.appendChild(el('p', 'hint', 'عديت الحد بـ ' + usage.over + ' محادثة. البوت شغال، والزيادة المستحقة ' + usage.over_amount + ' ج (' + usage.overage_price + ' ج لكل 100 محادثة).'));
+        else if (usage.limit && !usage.hard) sb.appendChild(el('p', 'hint', 'لو عديت الحد البوت بيكمل شغل، وكل 100 محادثة زيادة ' + (usage.overage_price || 0) + ' ج.'));
       }
       var hp = panel('سجل الدفع', null, 'card'); Rr.appendChild(hp);
       if (!pays.length) hp.appendChild(empty('مفيش مدفوعات لسه', null, 'card'));
@@ -994,6 +996,9 @@
       var pp = panel('اختار اشتراكك', null, 'sparkles'); L.appendChild(pp); var pb = el('div', 'panel-b'); pp.appendChild(pb);
       var list = el('div', 'plans'); pb.appendChild(list); var sum = el('div', 'sum'); pb.appendChild(sum);
       var FEAT = { starter: ['رد وحجز تلقائي على واتساب 24 ساعة، 7 أيام في الأسبوع', 'لوحة تحكم كاملة على موبايلك', 'تقارير الحجوزات والمحادثات', 'إدارة المواعيد والدكاترة والخدمات', 'تذكير تلقائي للمرضى قبل الميعاد', 'تحويل أي محادثة لفريقك بضغطة', 'حتى 500 محادثة في الشهر'], pro: ['كل مزايا الأساسية', 'محادثات بلا حدود، من غير ما تقلق من العدد', 'حسابات لفريق العيادة بصلاحيات لكل فرد', 'أولوية في الدعم والمتابعة', 'مناسبة للعيادات المزدحمة وتعدد الدكاترة'] };
+      (function () { var sp = plans.filter(function (p) { return p.code === 'starter'; })[0], pp = plans.filter(function (p) { return p.code === 'pro'; })[0];
+        if (sp && sp.patient_limit) FEAT.starter[FEAT.starter.length - 1] = 'حتى ' + sp.patient_limit + ' محادثة في الشهر';
+        if (pp && pp.patient_limit) FEAT.pro[1] = 'حتى ' + pp.patient_limit + ' محادثة في الشهر' + (pp.overage_per_100_egp ? '، وأي زيادة ' + pp.overage_per_100_egp + ' ج لكل 100 محادثة' : ''); })();
       function paint() {
         R.clear(list);
         plans.forEach(function (p) {
@@ -1026,7 +1031,7 @@
         if (r.error) { R.setMsg(msg, R.err(r.error), 'err'); go.disabled = false; return; }
         R.toast('وصلنا. هنفعّل اشتراكك قريب.'); V.billing.render(R.clear(R.$('view')));
       });
-    }).catch(function () { R.clear(holder); holder.appendChild(empty('مقدرناش نحمّل البيانات', 'جرب تاني.', 'card')); });
+    }).catch(function (e) { try { console.error('billing', e && e.message); } catch (_) {} R.clear(holder); holder.appendChild(empty('مقدرناش نحمّل البيانات', 'جرب تاني.', 'card')); });
   } };
 
   // ================= STATS =================

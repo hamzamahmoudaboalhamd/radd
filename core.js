@@ -317,11 +317,12 @@
       liveBox.appendChild(R.el('span', null, botOn ? 'البوت متصل ويردّ الآن' : (!c.wa_phone_id ? 'واتساب غير مربوط' : R.statusText())));
     }
     var bar = R.$('subbar'); if (!bar || !c) return;
-    if (c.status === 'active' && c.plan === 'starter' && !R.state.usage && !R._ul) { R._ul = 1; Promise.all([R.loadPlans(), R.loadUsage()]).then(function () { R.updateStatus(); }, function () {}); }
+    if (c.status === 'active' && !R.state.usage && !R._ul) { R._ul = 1; Promise.all([R.loadPlans(), R.loadUsage()]).then(function () { R.updateStatus(); }, function () {}); }
     var end = c.status === 'trial' ? c.trial_ends_at : c.paid_until, d = end ? Math.ceil((new Date(end) - Date.now()) / 864e5) : null, msg = null;
     var us = R.state.usage, pl = (R.state.plans || []).filter(function (p) { return p.code === c.plan; })[0];
     if (c.status === 'limit') msg = 'وصلت لحد المحادثات في اشتراكك والبوت متوقف. جدد عشان يرجع يرد.';
-    else if (c.status === 'active' && us && pl && pl.patient_limit && us.patients_month >= pl.patient_limit * 0.8) msg = 'استخدمت ' + us.patients_month + ' من ' + pl.patient_limit + ' محادثة. لما توصل للحد البوت هيقف لحد التجديد.';
+    else if (c.status === 'active' && us && us.limit && !us.hard && us.over > 0) msg = 'عديت حد المحادثات المشمول (' + us.limit + ') بـ ' + us.over + ' محادثة. البوت شغال، والزيادة ' + us.over_amount + ' ج (' + us.overage_price + ' ج لكل 100 محادثة).';
+    else if (c.status === 'active' && us && pl && pl.patient_limit && us.patients_month >= pl.patient_limit * 0.8) msg = 'استخدمت ' + us.patients_month + ' من ' + pl.patient_limit + ' محادثة. ' + (pl.hard_limit === false ? 'بعد الحد البوت بيكمل، وكل 100 محادثة زيادة ' + (pl.overage_per_100_egp || 0) + ' ج.' : 'لما توصل للحد البوت هيقف لحد التجديد.');
     else if (c.status === 'pending') msg = 'فعّل اشتراكك عشان البوت يبدأ يرد على المرضى.';
     else if (c.status === 'past_due') msg = 'اشتراكك منتهي والبوت متوقف. جدد عشان يرجع يرد.';
     else if (d !== null && c.status === 'active' && d <= 7) msg = 'اشتراكك بينتهي ' + (d <= 0 ? 'النهاردة' : d === 1 ? 'بكرة' : 'بعد ' + d + ' أيام') + '.';

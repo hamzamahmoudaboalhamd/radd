@@ -286,7 +286,8 @@
       row('ربط تلقائي (WABA ID)', [wid, btn('اربط تلقائي', function () { var v = wid.value.replace(/\D/g, ''); if (v.length < 10) throw new Error('اكتب WABA ID صحيح'); return rpc('admin_connect_waba', { p_clinic: id, p_waba: v }); }, 'btn', 'بدأ الربط التلقائي. هيوصلك إشعار.')]);
       var ip = panel('معلومات', null, 'clinic'); Rr.appendChild(ip); var il = el('div', 'list'); ip.appendChild(il);
       [['الباقة', PN[c.plan] || c.plan], ['الاشتراك ينتهي', c.paid_until ? R.dateLong(c.paid_until) : '—'], ['واتساب', c.wa_phone_id || 'غير مربوط'], ['رقم العيادة', c.clinic_phone || '—'], ['آخر نشاط', d.last_activity ? R.ago(d.last_activity) : 'لا يوجد'], ['اتسجلت', R.dateLong(c.created_at)]].forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow muted', x[0])); var v = el('b', null, x[1]); v.dir = 'auto'; it.appendChild(v); il.appendChild(it); });
-      if (d.usage) { var up = panel('الاستخدام الشهر ده', null, 'chart'); Rr.appendChild(up); var ub = el('div', 'panel-b'); ub.textContent = num(d.usage.patients_month) + ' مريض · ' + num(d.usage.doctors) + ' دكتور'; up.appendChild(ub); }
+      if (d.usage) { var up = panel('الاستخدام الشهر ده', null, 'chart'); Rr.appendChild(up); var ub = el('div', 'panel-b'); ub.textContent = num(d.usage.patients_month) + ' محادثة' + (d.usage.limit ? ' من ' + num(d.usage.limit) : '') + ' · ' + num(d.usage.doctors) + ' دكتور';
+        if (d.usage.limit && !d.usage.hard) { var ov = el('div', 't2', d.usage.over > 0 ? 'عدّت الحد بـ ' + num(d.usage.over) + ' محادثة: مستحق زيادة ' + money(d.usage.over_amount) + ' (' + money(d.usage.overage_price) + ' لكل 100 محادثة)' : 'لو عدّت الحد: ' + money(d.usage.overage_price) + ' لكل 100 محادثة'); ov.style.marginTop = '6px'; ub.appendChild(ov); } up.appendChild(ub); }
       var bl = d.branches || [];
       if (bl.length) {
         var bp2 = panel('الفروع', null, 'clinic'); L.appendChild(bp2); var bl2 = el('div', 'list'); bp2.appendChild(bl2);
@@ -495,6 +496,11 @@
     bi.branch_extra_egp.value = S.branch_extra_egp != null ? S.branch_extra_egp : '';
     R.sb.from('plans').select('code,branch_limit').then(function (r) { (r.data || []).forEach(function (x) { if (x.code === 'starter') bi.starter_limit.value = x.branch_limit; if (x.code === 'pro') bi.pro_limit.value = x.branch_limit; }); });
     bsb.appendChild(btn('احفظ الفروع', function () { var o = {}; Object.keys(bi).forEach(function (k) { if (bi[k].value !== '') o[k] = Number(bi[k].value); }); return rpc('admin_branch_settings_set', { p: o }); }, 'btn', 'اتحفظت.'));
+    var psp = panel('حدود المحادثات وتقدير ميتا', null, 'chart'); psp.style.marginTop = '16px'; box.appendChild(psp); var psb = el('div', 'panel-b'); psp.appendChild(psb);
+    var pi = {}; [['starter_conv_limit', 'حد محادثات الأساسية (البوت بيقف عنده)'], ['pro_conv_limit', 'حد محادثات المتقدمة (بعده البوت يكمل والزيادة تتحاسب)'], ['overage_per_100_egp', 'سعر كل 100 محادثة زيادة في المتقدمة (ج)'], ['replies_per_conv', 'متوسط ردود البوت في المحادثة (لتقدير ميتا)']].forEach(function (f) { var dd = el('div', 'field'), i = el('input'); i.type = 'number'; i.step = 'any'; i.dir = 'ltr'; i.min = '0'; dd.appendChild(el('label', null, f[1])); dd.appendChild(i); pi[f[0]] = i; psb.appendChild(dd); });
+    pi.replies_per_conv.value = S.replies_per_conv != null ? S.replies_per_conv : '';
+    R.sb.from('plans').select('code,patient_limit,overage_per_100_egp').then(function (r) { (r.data || []).forEach(function (x) { if (x.code === 'starter') pi.starter_conv_limit.value = x.patient_limit; if (x.code === 'pro') { pi.pro_conv_limit.value = x.patient_limit; pi.overage_per_100_egp.value = x.overage_per_100_egp; } }); });
+    psb.appendChild(btn('احفظ الحدود', function () { var o = {}; Object.keys(pi).forEach(function (k) { if (pi[k].value !== '') o[k] = Number(pi[k].value); }); return rpc('admin_plan_settings_set', { p: o }); }, 'btn', 'اتحفظت.'));
     sb.appendChild(btn('احفظ', function () { var o = {}; F.forEach(function (f) { o[f[0]] = Number(inp[f[0]].value); }); return rpc('admin_cost_settings_set', { p: o }); }, 'btn', 'اتحفظت.'));
   }
 
