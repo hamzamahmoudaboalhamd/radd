@@ -1198,7 +1198,7 @@
       var inv = el('button', 'btn', 'دعوة موظف'); inv.type = 'button'; tb.appendChild(inv); var invOut = el('div', 'stack'); tb.appendChild(invOut);
       inv.addEventListener('click', async function () {
         var r = await R.sb.rpc('create_invite', { p_clinic: st.clinicId, p_branch: invBr && invBr.value ? invBr.value : null });
-        if (r.error) { R.toast(/pro only/.test(r.error.message || '') ? 'حسابات الموظفين متاحة في اشتراك المتقدمة.' : R.err(r.error)); return; }
+        if (r.error) { R.toast(/pro only|max team size/.test(r.error.message || '') ? 'وصلت للحد الأقصى من الموظفين في باقتك. الأساسية بتشمل موظف واحد، والمتقدمة حتى 10.' : R.err(r.error)); return; }
         R.clear(invOut);
         var cr = el('div', 'copyrow'); cr.appendChild(el('code', null, r.data));
         var cp = el('button', 'btn ghost sm', 'نسخ'); cp.type = 'button';
