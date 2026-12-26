@@ -2,6 +2,10 @@
   'use strict';
   var R = window.R, el = R.el, V = R.views;
   var PX = 64;
+  function cairoDay() { try { return new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Cairo' }); } catch (_) { return new Date().toISOString().slice(0, 10); } }
+  function offerOn(p) { return !!(p && p.regular_egp && p.offer_ends && cairoDay() <= String(p.offer_ends).slice(0, 10)); }
+  function planPrice(p) { return (p && p.regular_egp && p.offer_ends && !offerOn(p)) ? p.regular_egp : p.monthly_egp; }
+  function offerDateAr(p) { var d = String(p.offer_ends).slice(0, 10).split('-'); var M = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر']; return +d[2] + ' ' + M[+d[1] - 1] + ' ' + d[0]; }
   var WEEKDAYS = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
 
   function panel(title, right, ic) {
@@ -1006,12 +1010,12 @@
           var bx = el('div', 'box');
           var hdr = el('div'); hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px';
           hdr.appendChild(el('b', null, p.name));
-          hdr.appendChild(el('span', 'pr', p.monthly_egp + ' ج / شهر'));
-          bx.appendChild(hdr);
+          var prb = el('span', 'pr'); if (offerOn(p)) { var oldp = el('s', 'was', p.regular_egp + ''); prb.appendChild(oldp); prb.appendChild(document.createTextNode(' ')); } prb.appendChild(document.createTextNode(planPrice(p) + ' ج / شهر')); hdr.appendChild(prb);
+          if (offerOn(p)) { var ob = el('div', 'offer-b', 'عرض الإطلاق، السعر ده لغاية ' + offerDateAr(p) + ' وبعدها ' + p.regular_egp + ' ج / شهر'); bx.appendChild(hdr); bx.appendChild(ob); } else { bx.appendChild(hdr); }
           var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); ul.appendChild(el('li', null, 'بتشمل ' + (p.branch_limit || 1) + (p.branch_limit > 1 ? ' فروع' : ' فرع') + '، وكل فرع زيادة ' + (bpr.extra_price || 700) + ' ج في الشهر')); bx.appendChild(ul);
           l.appendChild(bx); list.appendChild(l);
         });
-        var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; var dp = c.referral_discount_pct || 0, fee = firstPay ? (cur.setup_fee || 0) : 0, exN = Math.max(0, (bpr.active || 1) - (cur.branch_limit || 1)), exT = exN * (bpr.extra_price || 700), mo2 = Math.round((cur.monthly_egp + exT) * (100 - dp) / 100); R.clear(sum);
+        var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; var dp = c.referral_discount_pct || 0, fee = firstPay ? (cur.setup_fee || 0) : 0, exN = Math.max(0, (bpr.active || 1) - (cur.branch_limit || 1)), exT = exN * (bpr.extra_price || 700), mo2 = Math.round((planPrice(cur) + exT) * (100 - dp) / 100); R.clear(sum);
         function srow(a, b, strong) { var r2 = el('div'); r2.style.cssText = 'display:flex;justify-content:space-between;gap:8px'; r2.appendChild(el('span', null, a)); r2.appendChild(el(strong ? 'b' : 'span', null, b)); sum.appendChild(r2); }
         if (exN) srow('فروع زيادة (' + exN + ' × ' + (bpr.extra_price || 700) + ')', exT + ' ج'); srow(dp ? 'الاشتراك الشهري (بعد خصم ' + dp + '%)' : 'الاشتراك الشهري', mo2 + ' ج'); if (fee) { srow('رسوم التجهيز (مرة واحدة)', fee + ' ج'); } srow('الإجمالي', (mo2 + fee) + ' ج', true); if (fee) { var fn = el('p', 'hint', 'رسوم التجهيز بتتدفع مرة واحدة بس مع أول اشتراك، وبتغطي مراجعة بيانات عيادتك وربط واتساب وتجربة البوت. من الشهر الجاي بتدفع الاشتراك الشهري بس.'); fn.style.margin = '4px 0 0'; sum.appendChild(fn); }
       }
@@ -1027,7 +1031,7 @@
       go.addEventListener('click', async function () {
         if (ref.value.trim().length < 4) { R.setMsg(msg, 'اكتب رقم العملية أو الموبايل.', 'err'); return; }
         var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; go.disabled = true;
-        var r = await R.sb.from('payments').insert({ clinic_id: st.clinicId, plan: bPlan, months: bMonths, amount_egp: Math.round((cur.monthly_egp + Math.max(0, (bpr.active || 1) - (cur.branch_limit || 1)) * (bpr.extra_price || 700)) * (100 - (c.referral_discount_pct || 0)) / 100) + (firstPay ? (cur.setup_fee || 0) : 0), method: 'instapay', reference: ref.value.trim() });
+        var r = await R.sb.from('payments').insert({ clinic_id: st.clinicId, plan: bPlan, months: bMonths, amount_egp: Math.round((planPrice(cur) + Math.max(0, (bpr.active || 1) - (cur.branch_limit || 1)) * (bpr.extra_price || 700)) * (100 - (c.referral_discount_pct || 0)) / 100) + (firstPay ? (cur.setup_fee || 0) : 0), method: 'instapay', reference: ref.value.trim() });
         if (r.error) { R.setMsg(msg, R.err(r.error), 'err'); go.disabled = false; return; }
         R.toast('وصلنا. هنفعّل اشتراكك قريب.'); V.billing.render(R.clear(R.$('view')));
       });
