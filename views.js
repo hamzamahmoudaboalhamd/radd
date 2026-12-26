@@ -1011,7 +1011,7 @@
           var hdr = el('div'); hdr.style.cssText = 'display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px';
           hdr.appendChild(el('b', null, p.name));
           var prb = el('span', 'pr'); if (offerOn(p)) { var oldp = el('s', 'was', p.regular_egp + ''); prb.appendChild(oldp); prb.appendChild(document.createTextNode(' ')); } prb.appendChild(document.createTextNode(planPrice(p) + ' ج / شهر')); hdr.appendChild(prb);
-          if (offerOn(p)) { var ob = el('div', 'offer-b', 'عرض الإطلاق، السعر ده لغاية ' + offerDateAr(p) + ' وبعدها ' + p.regular_egp + ' ج / شهر'); bx.appendChild(hdr); bx.appendChild(ob); } else { bx.appendChild(hdr); }
+          bx.appendChild(hdr);
           var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); ul.appendChild(el('li', null, 'بتشمل ' + (p.branch_limit || 1) + (p.branch_limit > 1 ? ' فروع' : ' فرع') + '، وكل فرع زيادة ' + (bpr.extra_price || 700) + ' ج في الشهر')); bx.appendChild(ul);
           l.appendChild(bx); list.appendChild(l);
         });
