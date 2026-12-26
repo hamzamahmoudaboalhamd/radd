@@ -999,7 +999,7 @@
 
       var pp = panel('اختار اشتراكك', null, 'sparkles'); L.appendChild(pp); var pb = el('div', 'panel-b'); pp.appendChild(pb);
       var list = el('div', 'plans'); pb.appendChild(list); var sum = el('div', 'sum'); pb.appendChild(sum);
-      var FEAT = { starter: ['رد وحجز تلقائي على واتساب 24 ساعة، 7 أيام في الأسبوع', 'لوحة تحكم كاملة على موبايلك', 'تقارير الحجوزات والمحادثات', 'إدارة المواعيد والدكاترة والخدمات', 'تذكير تلقائي للمرضى قبل الميعاد', 'تحويل أي محادثة لفريقك بضغطة', 'حتى 500 محادثة في الشهر'], pro: ['كل مزايا الأساسية', 'محادثات بلا حدود، من غير ما تقلق من العدد', 'حسابات لفريق العيادة بصلاحيات لكل فرد', 'أولوية في الدعم والمتابعة', 'مناسبة للعيادات المزدحمة وتعدد الدكاترة'] };
+      var FEAT = { starter: ['رد وحجز تلقائي على واتساب 24 ساعة، 7 أيام في الأسبوع', 'لوحة تحكم كاملة على موبايلك', 'تقارير الحجوزات والمحادثات', 'إدارة المواعيد والدكاترة والخدمات', 'تذكير تلقائي للمرضى قبل الميعاد', 'تحويل أي محادثة لفريقك بضغطة', 'حتى 500 محادثة في الشهر'], pro: ['كل مزايا الأساسية', 'حسابات لفريق العيادة بصلاحيات لكل فرد', 'محادثات أكتر بكتير من الأساسية', 'أولوية في الدعم والمتابعة', 'مناسبة للعيادات المزدحمة وتعدد الدكاترة'] };
       (function () { var sp = plans.filter(function (p) { return p.code === 'starter'; })[0], pp = plans.filter(function (p) { return p.code === 'pro'; })[0];
         if (sp && sp.patient_limit) FEAT.starter[FEAT.starter.length - 1] = 'حتى ' + sp.patient_limit + ' محادثة في الشهر';
         if (pp && pp.patient_limit) FEAT.pro[1] = 'حتى ' + pp.patient_limit + ' محادثة في الشهر' + (pp.overage_per_100_egp ? '، وأي زيادة ' + pp.overage_per_100_egp + ' ج لكل 100 محادثة' : ''); })();
@@ -1012,7 +1012,7 @@
           hdr.appendChild(el('b', null, p.name));
           var prb = el('span', 'pr'); if (offerOn(p)) { var oldp = el('s', 'was', p.regular_egp + ''); prb.appendChild(oldp); prb.appendChild(document.createTextNode(' ')); } prb.appendChild(document.createTextNode(planPrice(p) + ' ج / شهر')); hdr.appendChild(prb);
           bx.appendChild(hdr);
-          var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); ul.appendChild(el('li', null, 'بتشمل ' + (p.branch_limit || 1) + (p.branch_limit > 1 ? ' فروع' : ' فرع') + '، وكل فرع زيادة ' + (bpr.extra_price || 700) + ' ج في الشهر')); bx.appendChild(ul);
+          var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); if (p.code !== 'starter') ul.appendChild(el('li', null, 'بتشمل ' + (p.branch_limit || 1) + (p.branch_limit > 1 ? ' فروع' : ' فرع') + '، وكل فرع زيادة ' + (bpr.extra_price || 700) + ' ج في الشهر')); bx.appendChild(ul);
           l.appendChild(bx); list.appendChild(l);
         });
         var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; var dp = c.referral_discount_pct || 0, fee = firstPay ? (cur.setup_fee || 0) : 0, exN = Math.max(0, (bpr.active || 1) - (cur.branch_limit || 1)), exT = exN * (bpr.extra_price || 700), mo2 = Math.round((planPrice(cur) + exT) * (100 - dp) / 100); R.clear(sum);
