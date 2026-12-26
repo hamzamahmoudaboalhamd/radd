@@ -1012,7 +1012,7 @@
           hdr.appendChild(el('b', null, p.name));
           var prb = el('span', 'pr'); if (offerOn(p)) { var oldp = el('s', 'was', p.regular_egp + ''); prb.appendChild(oldp); prb.appendChild(document.createTextNode(' ')); } prb.appendChild(document.createTextNode(planPrice(p) + ' ج / شهر')); hdr.appendChild(prb);
           bx.appendChild(hdr);
-          var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); if (p.code !== 'starter') ul.appendChild(el('li', null, 'بتشمل ' + (p.branch_limit || 1) + (p.branch_limit > 1 ? ' فروع' : ' فرع') + '، وكل فرع زيادة ' + (bpr.extra_price || 700) + ' ج في الشهر')); bx.appendChild(ul);
+          var ul = el('ul', 'feat'); (FEAT[p.code] || []).forEach(function (t) { ul.appendChild(el('li', null, t)); }); bx.appendChild(ul);
           l.appendChild(bx); list.appendChild(l);
         });
         var cur = plans.filter(function (p) { return p.code === bPlan; })[0]; var dp = c.referral_discount_pct || 0, fee = firstPay ? (cur.setup_fee || 0) : 0, exN = Math.max(0, (bpr.active || 1) - (cur.branch_limit || 1)), exT = exN * (bpr.extra_price || 700), mo2 = Math.round((planPrice(cur) + exT) * (100 - dp) / 100); R.clear(sum);
