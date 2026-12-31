@@ -214,20 +214,6 @@
     var mp = panel('هذا الشهر', null, 'cal'); L.appendChild(mp); var mb = el('div', 'stats'); mb.style.cssText = 'border:0;border-radius:0;grid-template-columns:1fr 1fr'; mp.appendChild(mb);
     [[num(s.patients_month), 'مريض كلّم البوت'], [num(s.appointments_month), 'حجز اتعمل']].forEach(function (x) { var d = el('div'); d.appendChild(el('b', null, x[0])); d.appendChild(el('span', null, x[1])); mb.appendChild(d); });
 
-    var fp = panel('المتابعة التلقائية على واتساب', null, 'send'); Rr.appendChild(fp); var fb = el('div', 'panel-b stack'); fp.appendChild(fb); fb.appendChild(el('p', 'hint', 'جاري التحميل…'));
-    rpc('admin_followups_status').then(function (f) {
-      R.clear(fb);
-      fb.appendChild(el('p', 'hint', 'مقفول لحد ما حساب واتساب يبقى فيه وسيلة دفع والقالب (' + (f.template || 'radd_followup') + ') يتوافق عليه من ميتا وتحدّث الـ workflow. وقتها اتفعّله من هنا.'));
-      var row = el('div', 'item'); row.appendChild(el('span', 'grow', 'الحالة')); row.appendChild(badge(f.enabled ? 'شغال' : 'مقفول', f.enabled ? 'ok' : 'warn')); fb.appendChild(row);
-      var r2 = el('div', 'item'); r2.appendChild(el('span', 'grow', 'متابعات مستحقة لسه ما اتبعتلهاش')); r2.appendChild(el('b', null, String(f.pending_due))); fb.appendChild(r2);
-      var r3 = el('div', 'item'); r3.appendChild(el('span', 'grow', 'اتبعت تلقائياً')); r3.appendChild(el('b', null, String(f.sent))); fb.appendChild(r3);
-      var tg = el('button', f.enabled ? 'btn danger sm' : 'btn sm', f.enabled ? 'اقفل الإرسال التلقائي' : 'فعّل الإرسال التلقائي'); tg.type = 'button';
-      tg.addEventListener('click', async function () {
-        if (!f.enabled && !confirm('متأكد إن حساب واتساب جاهز والقالب متوافق عليه؟ الإرسال هيبدأ للمتابعات المستحقة.')) return;
-        tg.disabled = true; try { await rpc('admin_set_followups_auto', { p_on: !f.enabled }); R.toast('اتحفظ.'); reload(); } catch (e) { R.toast(R.err(e)); tg.disabled = false; }
-      }); fb.appendChild(tg);
-    }).catch(function () { R.clear(fb); fb.appendChild(el('p', 'hint', 'مقدرناش نحمّل الحالة.')); });
-
     var tp = panel('تحتاج تدخل', null, 'bell'); Rr.appendChild(tp); var items = [];
     (D.ov.payments || []).filter(function (p) { return p.status === 'pending'; }).forEach(function (p) { items.push(['دفعة ' + money(p.amount_egp) + ' من ' + p.clinic, 'payments', 'warn']); });
     (D.ov.wa_requests || []).filter(function (r) { return r.status === 'requested' || r.status === 'linking'; }).forEach(function (r) { items.push(['طلب ربط: ' + r.clinic, 'requests', 'warn']); });
@@ -286,17 +272,7 @@
       row('ربط تلقائي (WABA ID)', [wid, btn('اربط تلقائي', function () { var v = wid.value.replace(/\D/g, ''); if (v.length < 10) throw new Error('اكتب WABA ID صحيح'); return rpc('admin_connect_waba', { p_clinic: id, p_waba: v }); }, 'btn', 'بدأ الربط التلقائي. هيوصلك إشعار.')]);
       var ip = panel('معلومات', null, 'clinic'); Rr.appendChild(ip); var il = el('div', 'list'); ip.appendChild(il);
       [['الباقة', PN[c.plan] || c.plan], ['الاشتراك ينتهي', c.paid_until ? R.dateLong(c.paid_until) : '—'], ['واتساب', c.wa_phone_id || 'غير مربوط'], ['رقم العيادة', c.clinic_phone || '—'], ['آخر نشاط', d.last_activity ? R.ago(d.last_activity) : 'لا يوجد'], ['اتسجلت', R.dateLong(c.created_at)]].forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow muted', x[0])); var v = el('b', null, x[1]); v.dir = 'auto'; it.appendChild(v); il.appendChild(it); });
-      if (d.usage) { var up = panel('الاستخدام الشهر ده', null, 'chart'); Rr.appendChild(up); var ub = el('div', 'panel-b'); ub.textContent = num(d.usage.patients_month) + ' محادثة' + (d.usage.limit ? ' من ' + num(d.usage.limit) : '') + ' · ' + num(d.usage.doctors) + ' دكتور';
-        if (d.usage.limit && !d.usage.hard) { var ov = el('div', 't2', d.usage.over > 0 ? 'عدّت الحد بـ ' + num(d.usage.over) + ' محادثة: مستحق زيادة ' + money(d.usage.over_amount) + ' (' + money(d.usage.overage_price) + ' لكل 100 محادثة)' : 'لو عدّت الحد: ' + money(d.usage.overage_price) + ' لكل 100 محادثة'); ov.style.marginTop = '6px'; ub.appendChild(ov); } up.appendChild(ub); }
-      var bl = d.branches || [];
-      if (bl.length) {
-        var bp2 = panel('الفروع', null, 'clinic'); L.appendChild(bp2); var bl2 = el('div', 'list'); bp2.appendChild(bl2);
-        var bpr = d.branch_pricing || {};
-        var sm = el('div', 'item'); sm.appendChild(el('span', 'grow muted', 'فروع شغالة / المشمول في الباقة'));
-        sm.appendChild(el('b', null, num(bpr.active || bl.filter(function (x) { return x.active; }).length) + ' / ' + num(bpr.included || 1))); bl2.appendChild(sm);
-        if (bpr.extra_count > 0) { var ex = el('div', 'item'); ex.appendChild(el('span', 'grow muted', 'فروع زيادة (' + num(bpr.extra_count) + ')')); ex.appendChild(el('b', null, money(bpr.extra_total))); bl2.appendChild(ex); }
-        bl.forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow', x.name + (x.address ? ' — ' + x.address : ''))); if (x.is_main) it.appendChild(badge('الرئيسي', 'ok')); if (!x.active) it.appendChild(badge('موقوف', 'warn')); bl2.appendChild(it); });
-      }
+      if (d.usage) { var up = panel('الاستخدام الشهر ده', null, 'chart'); Rr.appendChild(up); var ub = el('div', 'panel-b'); ub.textContent = num(d.usage.patients_month) + ' مريض · ' + num(d.usage.doctors) + ' دكتور'; up.appendChild(ub); }
       var sp = panel('الدكاترة والخدمات', null, 'doctor'); L.appendChild(sp); var sl = el('div', 'list'); sp.appendChild(sl);
       (d.doctors || []).forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow', x.name + (x.specialty ? ' — ' + x.specialty : ''))); it.appendChild(badge('دكتور', '')); sl.appendChild(it); });
       (d.services || []).forEach(function (x) { var it = el('div', 'item'); it.appendChild(el('span', 'grow', x.name)); it.appendChild(el('b', null, x.price != null ? x.price + ' ج' : '—')); sl.appendChild(it); });
@@ -491,16 +467,6 @@
     var S = (D.costs && D.costs.settings) || {}, inp = {};
     var F = [['fixed_monthly_egp', 'المصاريف الثابتة الشهرية كلها (ج)'], ['meta_msg_egp', 'تكلفة رسالة قالب ميتا (ج)'], ['ai_est_starter', 'تقدير توكنز الأساسية قبل ما يظهر الفعلي (ج)'], ['ai_est_pro', 'تقدير توكنز المتقدمة قبل ما يظهر الفعلي (ج)']];
     F.forEach(function (f) { var dd = el('div', 'field'), lb = el('label', null, f[1]), i = el('input'); i.type = 'number'; i.step = 'any'; i.dir = 'ltr'; i.value = S[f[0]]; inp[f[0]] = i; dd.appendChild(lb); dd.appendChild(i); sb.appendChild(dd); });
-    var bsp = panel('الفروع', null, 'clinic'); bsp.style.marginTop = '16px'; box.appendChild(bsp); var bsb = el('div', 'panel-b'); bsp.appendChild(bsb);
-    var bi = {}; [['branch_extra_egp', 'سعر كل فرع زيادة في الشهر (ج)'], ['starter_limit', 'فروع مشمولة في الأساسية'], ['pro_limit', 'فروع مشمولة في المتقدمة']].forEach(function (f) { var dd = el('div', 'field'), i = el('input'); i.type = 'number'; i.dir = 'ltr'; i.min = '0'; dd.appendChild(el('label', null, f[1])); dd.appendChild(i); bi[f[0]] = i; bsb.appendChild(dd); });
-    bi.branch_extra_egp.value = S.branch_extra_egp != null ? S.branch_extra_egp : '';
-    R.sb.from('plans').select('code,branch_limit').then(function (r) { (r.data || []).forEach(function (x) { if (x.code === 'starter') bi.starter_limit.value = x.branch_limit; if (x.code === 'pro') bi.pro_limit.value = x.branch_limit; }); });
-    bsb.appendChild(btn('احفظ الفروع', function () { var o = {}; Object.keys(bi).forEach(function (k) { if (bi[k].value !== '') o[k] = Number(bi[k].value); }); return rpc('admin_branch_settings_set', { p: o }); }, 'btn', 'اتحفظت.'));
-    var psp = panel('حدود المحادثات وتقدير ميتا', null, 'chart'); psp.style.marginTop = '16px'; box.appendChild(psp); var psb = el('div', 'panel-b'); psp.appendChild(psb);
-    var pi = {}; [['starter_conv_limit', 'حد محادثات الأساسية (البوت بيقف عنده)'], ['pro_conv_limit', 'حد محادثات المتقدمة (بعده البوت يكمل والزيادة تتحاسب)'], ['overage_per_100_egp', 'سعر كل 100 محادثة زيادة في المتقدمة (ج)'], ['replies_per_conv', 'متوسط ردود البوت في المحادثة (لتقدير ميتا)']].forEach(function (f) { var dd = el('div', 'field'), i = el('input'); i.type = 'number'; i.step = 'any'; i.dir = 'ltr'; i.min = '0'; dd.appendChild(el('label', null, f[1])); dd.appendChild(i); pi[f[0]] = i; psb.appendChild(dd); });
-    pi.replies_per_conv.value = S.replies_per_conv != null ? S.replies_per_conv : '';
-    R.sb.from('plans').select('code,patient_limit,overage_per_100_egp').then(function (r) { (r.data || []).forEach(function (x) { if (x.code === 'starter') pi.starter_conv_limit.value = x.patient_limit; if (x.code === 'pro') { pi.pro_conv_limit.value = x.patient_limit; pi.overage_per_100_egp.value = x.overage_per_100_egp; } }); });
-    psb.appendChild(btn('احفظ الحدود', function () { var o = {}; Object.keys(pi).forEach(function (k) { if (pi[k].value !== '') o[k] = Number(pi[k].value); }); return rpc('admin_plan_settings_set', { p: o }); }, 'btn', 'اتحفظت.'));
     sb.appendChild(btn('احفظ', function () { var o = {}; F.forEach(function (f) { o[f[0]] = Number(inp[f[0]].value); }); return rpc('admin_cost_settings_set', { p: o }); }, 'btn', 'اتحفظت.'));
   }
 
