@@ -256,18 +256,19 @@
     if (c.status === 'active' && c.plan === 'starter' && !R.state.usage && !R._ul) { R._ul = 1; Promise.all([R.loadPlans(), R.loadUsage()]).then(function () { R.updateStatus(); }, function () {}); }
     var end = c.status === 'trial' ? c.trial_ends_at : c.paid_until, d = end ? Math.ceil((new Date(end) - Date.now()) / 864e5) : null, msg = null;
     var us = R.state.usage, pl = (R.state.plans || []).filter(function (p) { return p.code === c.plan; })[0];
-    if (c.status === 'limit') msg = 'وصلت لحد المحادثات في اشتراكك والبوت متوقف. جدد عشان يرجع يرد.';
+    if (c.status === 'limit' && c.plan === 'trial') msg = 'وصلت لحد محادثات التجربة المجانية والبوت متوقف. اشترك عشان يرجع يرد.';
+    else if (c.status === 'limit') msg = 'وصلت لحد المحادثات في اشتراكك والبوت متوقف. جدد عشان يرجع يرد.';
     else if (c.status === 'active' && us && pl && pl.patient_limit && us.patients_month >= pl.patient_limit * 0.8) msg = 'استخدمت ' + us.patients_month + ' من ' + pl.patient_limit + ' محادثة. لما توصل للحد البوت هيقف لحد التجديد.';
     else if (c.status === 'pending') msg = 'فعّل اشتراكك عشان البوت يبدأ يرد على المرضى.';
     else if (c.status === 'past_due') msg = 'اشتراكك منتهي والبوت متوقف. جدد عشان يرجع يرد.';
     else if (d !== null && c.status === 'active' && d <= 7) msg = 'اشتراكك بينتهي ' + (d <= 0 ? 'النهاردة' : d === 1 ? 'بكرة' : 'بعد ' + d + ' أيام') + '.';
-    else if (d !== null && c.status === 'trial' && d <= 3) msg = 'التجربة المجانية بتخلص ' + (d <= 0 ? 'النهاردة' : d === 1 ? 'بكرة' : 'بعد ' + d + ' أيام') + '.';
+    else if (d !== null && c.status === 'trial') msg = 'التجربة المجانية ' + (d <= 0 ? 'بتخلص النهاردة' : d === 1 ? 'بتخلص بكرة' : 'باقي منها ' + d + ' أيام') + '. اشترك قبل ما تخلص عشان البوت يكمّل.';
     R.clear(bar); bar.hidden = !msg || location.hash.indexOf('#/billing') === 0 || R.state.role === 'staff'; if (!msg || bar.hidden) return;
     var txt = R.el('div', 'subbar-txt');
     txt.appendChild(R.icon('alert'));
     txt.appendChild(R.el('span', null, msg));
     bar.appendChild(txt);
-    var a = R.el('a', 'btn sm', c.status === 'pending' ? 'اشترك دلوقتي' : 'جدد الاشتراك'); a.href = '#/billing'; bar.appendChild(a);
+    var a = R.el('a', 'btn sm', (c.status === 'pending' || c.status === 'trial' || c.plan === 'trial') ? 'اشترك دلوقتي' : 'جدد الاشتراك'); a.href = '#/billing'; bar.appendChild(a);
   };
   window.addEventListener('hashchange', function () { if (R.state.clinic) R.updateStatus(); });
   var openMenu = null;
